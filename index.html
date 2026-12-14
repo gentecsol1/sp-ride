@@ -147,7 +147,7 @@ function draw(){
   const e1=n?n.i:L.line.length-1, n2=L.steps[step+2], e2=n2?n2.i:L.line.length-1;
   const cur=Math.max(s.i,Math.min(idx,e1));
   done.setLatLngs(L.line.slice(0,cur+1));
-  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v12</small>`;}
+  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v13</small>`;}
   aheadC.setLatLngs(L.line.slice(e1,e2+1));ahead.setLatLngs(L.line.slice(e1,e2+1));
   hlC.setLatLngs(L.line.slice(cur,e1+1));hl.setLatLngs(L.line.slice(cur,e1+1));
   hl.setStyle({color:s.film?'#0a84ff':'#5e5ce6'});
@@ -226,7 +226,7 @@ let trail=null;
 let rrTi=null,G=null,GN=[],lastOn=0,rr=null,rrC=null,rrAt=0,rrPath=null;
 fetch('streets.json').then(r=>r.json()).then(S=>{const id=new Map();const adj=[];
   const nd=p=>{const k=p[0].toFixed(5)+','+p[1].toFixed(5);let i=id.get(k);if(i===undefined){i=GN.length;id.set(k,i);GN.push(p);adj.push([])}return i};
-  S.lines.forEach((l,li)=>{let d=0;for(let i=1;i<l.length;i++)d+=ftDist(l[i-1],l[i]);const a=nd(l[0]),b=nd(l[l.length-1]);const nm=S.names?S.names[S.ni[li]]:'';
+  S.lines.forEach((l,li)=>{if(S.nr&&S.nr[li])return;let d=0;for(let i=1;i<l.length;i++)d+=ftDist(l[i-1],l[i]);const a=nd(l[0]),b=nd(l[l.length-1]);const nm=S.names?S.names[S.ni[li]]:'';
     adj[a].push([b,d,l,nm]);adj[b].push([a,d,l.slice().reverse(),nm])});
   G=adj}).catch(()=>{});
 function nearNode(q){let bi=-1,bd=1e9;for(let i=0;i<GN.length;i++){const d=ftDist(q,GN[i]);if(d<bd){bd=d;bi=i}}return bi}
@@ -239,7 +239,8 @@ function route(a,b){const n=GN.length,D=new Float64Array(n).fill(1e18),P=new Int
 function offRoute(q,best,bd){
   $('cue').classList.add('off');
   const now=Date.now();
-  if(now-rrAt>5000||rrTi==null){rrTi=chooseRejoin(q)}
+  if(rrTi==null)rrTi=chooseRejoin(q);
+  else if(now-rrAt>5000){const c=chooseRejoin(q);if(c!==rrTi&&ftDist(q,L.line[c])+500<ftDist(q,L.line[rrTi]))rrTi=c}
   const ti=rrTi,tgt=L.line[ti];
   if(G&&(now-rrAt>5000||!rrPath)){rrAt=now;const a=nearNode(q),b=nearNode(tgt);const pth=route(a,b);rrPath=pth?[q,...pth,tgt]:[q,tgt];rrPath.mv=pth&&pth.mv?pth.mv.map(m=>({nm:m.nm,i:m.i+1})):[]}
   else if(rrPath)rrPath[0]=q;
@@ -264,7 +265,7 @@ function offRoute(q,best,bd){
   $('street').textContent=label;
   $('cross').hidden=true;
   const sd=$('side');sd.className='ride';sd.textContent=`To the route: ${fmt(tot)} · then `+(L.steps[k].film?(L.steps[k].side==='LEFT'?'◀ LEFT SIDEWALK':'RIGHT SIDEWALK ▶'):'just ride');
-  $('then').textContent='Rerouting to where you left the route. Your path is being recorded.';
+  $('then').textContent='Taking you to the nearest stretch still to film.';
 }
 function clearRR(){rrPath=null;rrTi=null;if(rr){rr.setLatLngs([]);rrC.setLatLngs([])}}
 let compass=null,compOn=false;
@@ -350,7 +351,7 @@ function chooseRejoin(q){if(!ridden)paintRidden();const R=ridden||new Uint8Array
   if(first<0)return Math.min(lastOn,L.line.length-1);
   let best=first,bs=1e18,skipped=0;
   for(let k=first;k<L.line.length;k++){if(k>first&&film[k-1]&&!R[k-1])skipped+=ftDist(L.line[k-1],L.line[k]);
-    if(!film[k]||R[k])continue;const sc=ftDist(q,L.line[k])+1.5*skipped;if(sc<bs){bs=sc;best=k}}
+    if(!film[k]||R[k])continue;const sc=ftDist(q,L.line[k])+0.25*skipped;if(sc<bs){bs=sc;best=k}}
   return best}
 $('nmNx').onclick=()=>{$('nm').hidden=true;const q=me||L.line[L.line.length-1];const cur=+$('loop').value;
   let bk=-1,bd=1e18;LOOPS.forEach((l,k)=>{if(k===cur)return;let d=1e18;for(let i=0;i<l.line.length;i+=3){const x=ftDist(q,l.line[i]);if(x<d)d=x}if(d<bd){bd=d;bk=k}});
