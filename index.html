@@ -30,7 +30,7 @@ body{display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
 #bar button,#bar select{font:inherit;font-size:18px;font-weight:700;min-height:48px;border-radius:10px;border:2px solid var(--ink);background:#fff;color:var(--ink)}
 #bar select{padding:0 8px}
 #bar .next{background:var(--ink);color:#fff}
-#status{position:absolute;right:8px;top:8px;z-index:500;font-size:13px;background:rgba(255,255,255,.9);padding:4px 8px;border-radius:6px}
+#status{position:absolute;right:8px;top:8px;left:110px;z-index:500;font-size:14px;cursor:pointer;background:rgba(255,255,255,.9);padding:4px 8px;border-radius:6px}
 #wrap{position:relative;min-height:0}
 #rec{position:absolute;left:8px;top:8px;z-index:500;font-size:13px;font-weight:700;background:rgba(255,255,255,.9);color:#c00;padding:4px 8px;border-radius:6px}
 #cue.off{background:#fff3b0}
@@ -172,7 +172,16 @@ function offRoute(q,best,bd){
   const sd=$('side');sd.className='ride';sd.textContent='Head back to the route line, then: '+(L.steps[k].film?(L.steps[k].side==='LEFT'?'◀ LEFT SIDEWALK':'RIGHT SIDEWALK ▶'):'just ride');
   $('then').textContent='Your path is being recorded.';
 }
-function onErr(e){$('status').textContent='GPS unavailable here: tap Next at each turn'}
+let wid=null;
+function startGPS(){if(!navigator.geolocation){onErr({code:0});return}
+  if(wid!==null)navigator.geolocation.clearWatch(wid);
+  $('status').textContent='GPS: starting…';
+  wid=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000});}
+function onErr(e){const c=e&&e.code;const st=$('status');
+  if(c===1){st.innerHTML='Location blocked. iPhone Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using. <b>Tap here to retry</b>'}
+  else if(c===2||c===3){st.innerHTML='No GPS fix yet. <b>Tap to retry</b>';setTimeout(startGPS,5000)}
+  else st.textContent='This browser has no GPS: tap Next at each turn';}
+$('status').onclick=startGPS;
 async function getLoops(){
   let k=(location.hash.match(/k=([\w-]+)/)||[])[1];
   try{if(k)localStorage.setItem('sp_key',k);else k=localStorage.getItem('sp_key')}catch(e){}
@@ -186,7 +195,7 @@ async function getLoops(){
 getLoops().then(o=>{MBX=o.mbx;initBase();const d=o.loops;LOOPS=d;
   $('loop').innerHTML=d.map((l,k)=>`<option value="${k}">${l.id}</option>`).join('');
   load(0);map.setZoom(17);
-  if(navigator.geolocation)navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});else onErr();
+  startGPS();
   if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});
 }).catch(e=>{$('street').textContent=e.message==='nokey'?'Open this page from your private link.':'Could not load the loops. Reload to try again.'});
 }
