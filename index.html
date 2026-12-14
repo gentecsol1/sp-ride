@@ -34,7 +34,7 @@ body{display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
 #wrap{position:relative;min-height:0}
 #rec{position:absolute;left:8px;top:8px;z-index:500;font-size:13px;font-weight:700;background:rgba(255,255,255,.9);color:#c00;padding:4px 8px;border-radius:6px}
 #cue.off{background:#fff3b0}
-#wrap #map{position:absolute;inset:0}
+#wrap{overflow:hidden}#wrap #map{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;transform:translate(-50%,-50%);transition:transform .4s linear}
 #ctr,#save{position:absolute;z-index:600;right:10px;font:700 16px system-ui;padding:10px 14px;border-radius:24px;border:2px solid #111;background:#fff;color:#111}
 #ctr{bottom:24px}#bm{position:absolute;z-index:600;left:10px;bottom:24px;font:700 16px system-ui;padding:10px 14px;border-radius:24px;border:2px solid #111;background:#fff;color:#111}#ctr.on{background:#1a73e8;color:#fff;border-color:#1a73e8}#save{bottom:80px;font-size:14px;padding:8px 12px}
 
@@ -118,7 +118,9 @@ const mbx=st=>window.L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/'+st+'
 let BASES=null,bi=0;
 function initBase(){BASES=[['Map',mbx('streets-v12')],['Sat',mbx('satellite-streets-v12')]];BASES[0][1].addTo(map);BASES[0][1].bringToBack();try{if(localStorage.getItem('sp_base')==='1')swapBase()}catch(e){}}
 function swapBase(){map.removeLayer(BASES[bi][1]);bi=(bi+1)%BASES.length;BASES[bi][1].addTo(map);BASES[bi][1].bringToBack();$('bm').textContent=BASES[(bi+1)%BASES.length][0];try{localStorage.setItem('sp_base',bi)}catch(e){}}
-let follow=true;map.on('dragstart',()=>{follow=false;$('ctr').classList.add('on')});
+let follow=true;map.on('dragstart',()=>{follow=false;$('ctr').classList.add('on');rotMap(0)});
+let mapRot=0;function rotMap(h){mapRot=h;$('map').style.transform=`translate(-50%,-50%) rotate(${-h}deg)`}
+setTimeout(()=>map.invalidateSize(),50);
 const ren=window.L.canvas({padding:.3});
 let layer=window.L.layerGroup().addTo(map);
 const fmt=ft=>ft<1000?`${Math.max(0,Math.round(ft/10)*10)} ft`:`${(ft/5280).toFixed(2)} mi`;
@@ -147,7 +149,7 @@ function draw(){
   const e1=n?n.i:L.line.length-1, n2=L.steps[step+2], e2=n2?n2.i:L.line.length-1;
   const cur=Math.max(s.i,Math.min(idx,e1));
   done.setLatLngs(L.line.slice(0,cur+1));
-  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v14</small>`;}
+  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v16</small>`;}
   aheadC.setLatLngs(L.line.slice(e1,e2+1));ahead.setLatLngs(L.line.slice(e1,e2+1));
   hlC.setLatLngs(L.line.slice(cur,e1+1));hl.setLatLngs(L.line.slice(cur,e1+1));
   hl.setStyle({color:s.film?'#0a84ff':'#5e5ce6'});
@@ -174,7 +176,7 @@ function load(k){
 }
 function setStep(k){if(!navOn){navOn=true;$('cue').classList.remove('stop');$('nmStop').textContent='Stop navigation'}clearRR();step=Math.max(0,Math.min(L.steps.length-1,k));idx=L.steps[step].i;draw();
   if(!me)map.panTo(L.steps[step].at);}
-$('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');map.setView(me||L.steps[step].at,Math.max(map.getZoom(),17))};
+$('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');setPuck();map.setView(me||L.steps[step].at,Math.max(map.getZoom(),17))};
 $('bm').onclick=()=>{if(BASES)swapBase()};
 $('next').onclick=()=>setStep(step+1);
 $('back').onclick=()=>setStep(step-1);
@@ -198,6 +200,7 @@ function segD(q,i){const a=L.line[i],b=L.line[Math.min(i+1,L.line.length-1)];con
   let t=l2?-(ax*dx+ay*dy)/l2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(ax+t*dx,ay+t*dy)}
 function onPos(p){
   const q=[p.coords.latitude,p.coords.longitude];
+  gpsCourse=(p.coords.speed!=null&&p.coords.speed>1.5&&p.coords.heading!=null&&!isNaN(p.coords.heading))?p.coords.heading:null;
   const t=Date.now();
   if(lastQ&&ftDist(lastQ,q)>8)heading=bear(lastQ,q);
   if(!lastQ||ftDist(lastQ,q)>8||t-lastRec>5000){lastRec=t;
@@ -229,24 +232,27 @@ fetch('streets.json').then(r=>r.json()).then(S=>{const id=new Map();const adj=[]
   S.lines.forEach((l,li)=>{if(S.nr&&S.nr[li])return;let d=0;for(let i=1;i<l.length;i++)d+=ftDist(l[i-1],l[i]);const a=nd(l[0]),b=nd(l[l.length-1]);const nm=S.names?S.names[S.ni[li]]:'';
     adj[a].push([b,d,l,nm]);adj[b].push([a,d,l.slice().reverse(),nm]);RL.push({l,a,b,d,nm})});
   G=adj}).catch(()=>{});
-function snap(q){const cs=Math.cos(q[0]*DEG)*364320;let best=null,bd=1e18;
+function snap(q,hd){const cs=Math.cos(q[0]*DEG)*364320;let best=null,bd=1e18;
   for(let r=0;r<RL.length;r++){const l=RL[r].l;let acc=0;
     for(let i=1;i<l.length;i++){const ax=(l[i-1][1]-q[1])*cs,ay=(l[i-1][0]-q[0])*364320,bx=(l[i][1]-q[1])*cs,by=(l[i][0]-q[0])*364320;
       const dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;let t=L2?-(ax*dx+ay*dy)/L2:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(ax+t*dx,ay+t*dy),sl=Math.sqrt(L2);
-      if(d<bd){bd=d;best={r,i,along:acc+t*sl,p:[l[i-1][0]+t*(l[i][0]-l[i-1][0]),l[i-1][1]+t*(l[i][1]-l[i-1][1])]}}acc+=sl}}
+      let sc=d;if(hd!=null&&sl>1){const sb=Math.atan2(dx,dy)/DEG;const df=Math.abs(((sb-hd)%180+540)%180-90);sc+=35*Math.cos(df*DEG)}
+      if(!RL[r].nm)sc+=25;
+      if(sc<bd){bd=sc;best={r,i,fwd:Math.atan2(dx,dy)/DEG,along:acc+t*sl,p:[l[i-1][0]+t*(l[i][0]-l[i-1][0]),l[i-1][1]+t*(l[i][1]-l[i-1][1])]}}acc+=sl}}
   return best}
 // partial line from projection to an end: toB=true -> toward end b
 function part(sn,toB){const l=RL[sn.r].l;return toB?[sn.p,...l.slice(sn.i)]:[sn.p,...l.slice(0,sn.i).reverse()]}
-function routeQ(q,tg){const s0=snap(q),t0=snap(tg);if(!s0||!t0)return null;const R0=RL[s0.r],R1=RL[t0.r];
+function routeQ(q,tg){const hd=(typeof compass!=='undefined'&&compass!=null&&heading==null)?compass:heading;const s0=snap(q,hd),t0=snap(tg);if(!s0||!t0)return null;const R0=RL[s0.r],R1=RL[t0.r];
   if(s0.r===t0.r){const l=R0.l;let pts;if(t0.along>=s0.along)pts=[s0.p,...l.slice(s0.i,t0.i),t0.p];else pts=[s0.p,...l.slice(t0.i,s0.i).reverse(),t0.p];pts.mv=[{nm:R0.nm,i:0}];return pts}
   const n=GN.length,D=new Float64Array(n).fill(1e18),P=new Int32Array(n).fill(-1),PE=new Array(n),seen=new Uint8Array(n);
   D[R0.a]=s0.along;D[R0.b]=R0.d-s0.along;
+  if(hd!=null){const fw=Math.abs(((s0.fwd-hd)+540)%360-180)<90;if(fw)D[R0.a]+=800;else D[R0.b]+=800}
   const goal=new Set([R1.a,R1.b]);let found=0;
   for(;;){let u=-1,m=1e18;for(let i=0;i<n;i++)if(!seen[i]&&D[i]<m){m=D[i];u=i}if(u<0)break;seen[u]=1;if(goal.has(u)&&++found===2)break;
     for(const [v,w,l,nm] of G[u])if(D[u]+w<D[v]){D[v]=D[u]+w;P[v]=u;PE[v]=[l,nm]}}
   const ca=D[R1.a]+t0.along,cb=D[R1.b]+(R1.d-t0.along);const end=ca<=cb?R1.a:R1.b;if(!(Math.min(ca,cb)<1e17))return null;
   const segs=[];let v=end;while(P[v]>=0){segs.push(PE[v]);v=P[v]}segs.reverse();const startNode=v;
-  const pts=[],mv=[];const push=(arr,nm)=>{const st=pts.length?pts.length-1:0;if(!mv.length||mv[mv.length-1].nm!==nm)mv.push({nm,i:st});pts.push(...(pts.length?arr.slice(1):arr))};
+  let lastNm='';const pts=[],mv=[];const push=(arr,nm0)=>{const nm=nm0||lastNm;lastNm=nm;const st=pts.length?pts.length-1:0;if(!mv.length||mv[mv.length-1].nm!==nm)mv.push({nm,i:st});pts.push(...(pts.length?arr.slice(1):arr))};
   push(part(s0,startNode===R0.b),R0.nm);for(const [l,nm] of segs)push(l,nm);
   const tail=part(t0,end===R1.b).reverse();push(tail,R1.nm);pts.mv=mv;return pts}
 function offRoute(q,best,bd){
@@ -268,7 +274,10 @@ function offRoute(q,best,bd){
   // next maneuver after my position (skip the leg I'm on)
   let nx=null;for(let m=0;m<mv.length;m++){if(mv[m].i>pi){nx=mv[m];break}}
   let a='straight',dd=tot,label='';
-  if(nx&&nx.i>0&&nx.i<path.length-1){const bi=bear(path[Math.max(nx.i-1,0)],path[nx.i]),bo=bear(path[nx.i],path[Math.min(nx.i+1,path.length-1)]);
+  const back=(i,f)=>{let j=i,d=0;while(j>0&&d<f){d+=ftDist(path[j-1],path[j]);j--}return j},fwd=(i,f)=>{let j=i,d=0;while(j<path.length-1&&d<f){d+=ftDist(path[j],path[j+1]);j++}return j};
+  // skip a 'turn' right where I am that is only GPS jitter
+  while(nx&&along(nx.i)+pd<60&&mv.indexOf(nx)<mv.length-1){nx=mv[mv.indexOf(nx)+1]}
+  if(nx&&nx.i>0&&nx.i<path.length-1){const bi=bear(path[back(nx.i,50)],path[nx.i]),bo=bear(path[nx.i],path[fwd(nx.i,50)]);
     const t=((bo-bi+540)%360)-180;a=Math.abs(t)<25?'straight':t>150||t<-150?'uturn':t>0?(t<60?'kright':'right'):(t>-60?'kleft':'left');
     dd=along(nx.i)+pd;label=({straight:'Continue onto',kright:'Bear right onto',right:'Turn right onto',kleft:'Bear left onto',left:'Turn left onto',uturn:'Make a U-turn on'})[a]+' '+(nx.nm||'the street')}
   else{const cur=mv.length?mv[mv.length-1].nm:'';label='Rejoin the route'+(cur?' on '+cur:'')}
@@ -282,7 +291,10 @@ function offRoute(q,best,bd){
 }
 function clearRR(){rrPath=null;rrTi=null;if(rr){rr.setLatLngs([]);rrC.setLatLngs([])}}
 let compass=null,compOn=false;
-function setPuck(){const sv=meDot&&meDot.getElement()&&meDot.getElement().querySelector('svg');if(!sv)return;const h=compass!=null?compass:heading;sv.style.transform=h==null?'':`rotate(${h}deg)`;}
+let gpsCourse=null;
+function faceDir(){return gpsCourse!=null?gpsCourse:(compass!=null?compass:heading)}
+function setPuck(){const h=faceDir();if(follow&&h!=null){let d=((h-mapRot)+540)%360-180;if(Math.abs(d)>4)rotMap(mapRot+d)}
+  const sv=meDot&&meDot.getElement()&&meDot.getElement().querySelector('svg');if(!sv)return;sv.style.transform=h==null?'':`rotate(${h}deg)`;}
 function onOri(e){let h=null;if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=(360-e.alpha)%360;
   if(h==null)return;const so=(screen.orientation&&screen.orientation.angle)||window.orientation||0;compass=(h+so+360)%360;setPuck();}
 function startCompass(){if(compOn)return;compOn=true;
