@@ -3,435 +3,186 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>Santa Paula ride cues</title>
+<title>Santa Paula ride map</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Ride cues">
+<meta name="apple-mobile-web-app-title" content="Ride map">
 <meta name="theme-color" content="#ffffff">
-<meta name="claude:search" content="A handlebar ride-cue screen for filming Santa Paula sidewalks by scooter: pick a park-and-ride loop and a big banner shows the next turn, the distance to it and which sidewalk, left or right, to ride and film, following the planned line with phone GPS or Next and Back taps.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{--ink:#111;--bg:#fff;--mute:#555;--film:#d7261e;--ride:#6b6b6b;--ok:#0b7a4b}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-body{display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
-#cue{padding:6px 10px 6px;border-bottom:3px solid var(--ink);background:var(--bg)}
-.row{display:flex;align-items:center;gap:14px}
-#arrow{width:52px;height:52px;flex:none}
-#dist{font-size:30px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
-#street{font-size:22px;font-weight:800;line-height:1.1;margin-top:2px}
-#side{margin-top:6px;font-size:21px;font-weight:900;padding:6px 8px;border-radius:10px;text-align:center;letter-spacing:.02em}
-#side.film{background:var(--film);color:#fff}
-#side.ride{background:#e6e6e6;color:#333}
-#cross{margin-top:6px;font-size:19px;font-weight:900;padding:4px 8px;border-radius:10px;background:#ffd400;color:#111;text-align:center;border:3px solid #111}
-#then{margin-top:4px;font-size:14px;color:var(--mute)}
-#map{min-height:0}
-#bar{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;padding:6px;border-top:1px solid #ccc;background:#f5f5f5}
-#bar button,#bar select{font:inherit;font-size:18px;font-weight:700;min-height:48px;border-radius:10px;border:2px solid var(--ink);background:#fff;color:var(--ink)}
-#bar select{padding:0 8px}
-#bar .next{background:var(--ink);color:#fff}
-#status{position:absolute;right:8px;top:44px;left:8px;z-index:500;font-size:14px;cursor:pointer;background:rgba(255,255,255,.9);padding:4px 8px;border-radius:6px}
-#wrap{position:relative;min-height:0}
-#rec{position:absolute;left:8px;top:8px;z-index:500;font-size:13px;font-weight:700;background:rgba(255,255,255,.9);color:#c00;padding:4px 8px;border-radius:6px}
-#cue.off{background:#fff3b0}
-#wrap{overflow:hidden}#wrap #map{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;transform:translate(-50%,-50%);transition:transform .4s linear}
-#cmp{position:absolute;z-index:600;left:10px;width:52px;height:52px;border-radius:26px;border:2px solid #111;background:#fff;padding:0;bottom:calc(env(safe-area-inset-bottom) + 258px)}#cmp svg{width:34px;height:34px;transition:transform .4s linear}#cmp.hd{background:#0a84ff;border-color:#0a84ff}
-#ctr,#save{position:absolute;z-index:600;right:10px;font:700 16px system-ui;padding:10px 14px;border-radius:24px;border:2px solid #111;background:#fff;color:#111}
-#ctr{bottom:24px}#bm{position:absolute;z-index:600;left:10px;bottom:24px;font:700 16px system-ui;padding:10px 14px;border-radius:24px;border:2px solid #111;background:#fff;color:#111}#ctr.on{background:#1a73e8;color:#fff;border-color:#1a73e8}#save{bottom:80px;font-size:14px;padding:8px 12px}
-
-.puck svg{width:40px;height:40px;transition:transform .3s}
-.ar svg{position:absolute;width:22px;height:22px}
+html,body{margin:0;height:100dvh;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;color:#111}
+#wrap{position:fixed;inset:0;overflow:hidden}
+#map{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;transform:translate(-50%,-50%);transition:transform .4s linear}
 .leaflet-container{background:#f2f0ec}
-
-/* Apple-Maps-style layout: full-screen map, floating cards */
-body{display:block;height:100dvh;overflow:hidden}
-#wrap{position:fixed;inset:0}
-#cue{position:fixed;z-index:700;top:calc(env(safe-area-inset-top) + 6px);left:8px;right:8px;border:0;border-radius:18px;background:#1f5132;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);padding:10px 12px}
-#cue.off{background:#8a5a00}
-#cue #arrow path{stroke:#fff}
-#dist{color:#fff}#street{color:#fff}#then{color:#d5e8dc}
-#side{font-size:18px}#side.ride{background:rgba(255,255,255,.18);color:#fff}
-#cross{font-size:17px;border-width:2px}
-#bar{position:fixed;z-index:700;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);border:0;border-radius:18px;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.3);grid-template-columns:auto auto 1fr 1fr}
-#eta{position:fixed;z-index:700;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 78px);background:#fff;border-radius:14px;padding:6px 14px;font:700 16px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap}
-#eta small{font-weight:500;color:#555}
-#rec,#status{top:auto;bottom:calc(env(safe-area-inset-bottom) + 122px)}
-#rec{left:8px}#status{left:auto;right:8px;max-width:48%;font-size:13px}
-#ctr{bottom:calc(env(safe-area-inset-bottom) + 170px)}#bm{bottom:calc(env(safe-area-inset-bottom) + 170px)}#save{bottom:calc(env(safe-area-inset-bottom) + 226px)}
-#rec{cursor:pointer;padding:8px 12px;font-size:14px}#rec.paused{color:#555}
-#tp{position:fixed;z-index:900;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);max-height:70dvh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.4);padding:12px;font:15px system-ui}
-.tph{display:flex;justify-content:space-between;align-items:center;font-size:20px;margin-bottom:8px}
-#tp button{font:700 15px system-ui;min-height:44px;padding:0 12px;border-radius:10px;border:2px solid #111;background:#fff;color:#111}
-#tp .big{width:100%;margin-top:8px;background:#111;color:#fff}
-.tr{border-top:1px solid #ddd;padding:8px 0}.tr .nm{font-weight:700}.tr .meta{color:#555;font-size:13px;margin-bottom:6px}
-.tr .bt{display:flex;flex-wrap:wrap;gap:6px}.tr.act{background:#eef6ff}#tp .del.arm{background:#c00;color:#fff;border-color:#c00}
-.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
-#rid{position:fixed;z-index:700;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 112px);background:#30d158;color:#fff;border-radius:12px;padding:3px 10px;font:700 13px system-ui}#rid:empty{display:none}
-#rec,#status{bottom:calc(env(safe-area-inset-bottom) + 146px) !important}#ctr,#bm{bottom:calc(env(safe-area-inset-bottom) + 196px) !important}#save{bottom:calc(env(safe-area-inset-bottom) + 252px) !important}
-#sy{max-height:85dvh;overflow:auto;position:fixed;z-index:900;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.4);padding:12px;font:15px system-ui}#sy button{font:700 16px system-ui;min-height:48px;border-radius:12px;border:2px solid #111;background:#fff;color:#111;padding:0 12px}#sy .big{width:100%;margin-top:8px;background:#111;color:#fff}#sy .alt{background:#fff;color:#111}
-#nm{max-height:85dvh;overflow:auto;position:fixed;z-index:900;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.4);padding:12px;font:15px system-ui}#nm button{font:700 16px system-ui;min-height:48px;border-radius:12px;border:2px solid #111;background:#fff;color:#111;padding:0 12px}#nm .big{width:100%;margin-top:8px;background:#111;color:#fff}#nm .alt{background:#fff;color:#111}
-#cue.stop{background:#3a3a3c}
+.card{position:fixed;z-index:700;background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+#top{top:calc(env(safe-area-inset-top) + 6px);left:8px;right:8px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+#top select{font:800 20px system-ui;border:2px solid #111;border-radius:10px;background:#fff;color:#111;padding:6px 8px;min-height:46px}
+#sum{font:600 15px system-ui;line-height:1.25}
+#sum b{font-size:19px;color:#d7261e}
+#key{font:500 13px system-ui;color:#444;margin-top:2px}
+.k{display:inline-block;width:18px;height:6px;border-radius:3px;vertical-align:middle;margin:0 3px 0 6px}
+#near{bottom:calc(env(safe-area-inset-bottom) + 10px);left:8px;right:8px;padding:10px 12px;display:flex;align-items:center;gap:12px;font:700 18px system-ui}
+#near svg{width:44px;height:44px;flex:none;transition:transform .3s}
+#near small{display:block;font:500 14px system-ui;color:#555}
+.btn{position:fixed;z-index:700;font:700 16px system-ui;padding:10px 14px;border-radius:24px;border:2px solid #111;background:#fff;color:#111}
+#ctr{right:10px;bottom:calc(env(safe-area-inset-bottom) + 90px)}#ctr.on{background:#1a73e8;color:#fff;border-color:#1a73e8}
+#bm{left:10px;bottom:calc(env(safe-area-inset-bottom) + 90px)}
+#cmp{left:10px;bottom:calc(env(safe-area-inset-bottom) + 146px);width:50px;height:50px;padding:0;border-radius:25px}#cmp svg{width:32px;height:32px;transition:transform .4s linear}#cmp.hd{background:#0a84ff;border-color:#0a84ff}
+#menu{right:10px;bottom:calc(env(safe-area-inset-bottom) + 146px)}
+#rec{position:fixed;z-index:700;right:10px;top:calc(env(safe-area-inset-top) + 96px);font:700 13px system-ui;background:rgba(255,255,255,.92);color:#c00;padding:5px 9px;border-radius:8px}
+#rec.paused{color:#555}
+#gps{position:fixed;z-index:700;left:10px;top:calc(env(safe-area-inset-top) + 96px);font:600 13px system-ui;background:rgba(255,255,255,.92);padding:5px 9px;border-radius:8px}
+#pn{position:fixed;z-index:900;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);max-height:80dvh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.4);padding:12px;font:15px system-ui}
+#pn button{width:100%;margin-top:8px;font:700 16px system-ui;min-height:48px;border-radius:12px;border:2px solid #111;background:#fff;color:#111}
+#pn .dark{background:#111;color:#fff}
+#pn input{width:100%;font:16px system-ui;padding:10px;border:2px solid #111;border-radius:10px}
+.puck svg{width:40px;height:40px;transition:transform .3s}
+.ar svg{position:absolute;width:16px;height:16px}
 </style>
 </head>
 <body>
-<section id="cue" aria-live="polite">
-  <div class="row"><svg id="arrow" viewBox="0 0 100 100" aria-hidden="true"></svg>
-    <div><div id="dist">–</div><div id="street">Loading…</div></div></div>
-  <div id="cross" hidden></div>
-  <div id="side" class="ride">–</div>
-  <div id="then"></div>
-</section>
-<div id="wrap"><div id="map" role="region" aria-label="Loop map"></div><div id="status">GPS: starting…</div><div id="rec">● REC 0 pts</div><button id="cmp" aria-label="North up or heading up"><svg viewBox="0 0 40 40"><path d="M20 4l7 16H13z" fill="#e5332a"/><path d="M20 36l-7-16h14z" fill="#8e8e93"/><text x="20" y="13" font-size="0" >N</text></svg></button><button id="ctr" aria-label="Recenter">◎ Recenter</button><button id="bm" aria-label="Switch map or satellite">Sat</button></div>
-<div id="eta">–</div><span id="rid" hidden></span>
-<nav id="bar">
-  <button id="menu" aria-label="Navigation options">☰</button>
-  <select id="loop" aria-label="Loop"></select>
-  <button id="back" aria-label="Previous step">◀ Back</button>
-  <button id="next" class="next" aria-label="Next step">Next ▶</button>
-</nav>
-<div id="nm" hidden><div class="tph"><b>Menu</b><button id="nmx">Close</button></div>
-<button class="big" id="nmStop">Stop navigation</button>
-<button class="big" id="nmHere">Start this loop from where I am</button>
-<button class="big" id="nmNx">Go to the next loop</button>
-<button class="big alt" id="nmTr">My tracks</button>
-<p style="margin:8px 2px 0;color:#555;font-size:13px">Off route? It reroutes you automatically. To restart a loop, pick it again in the loop list.</p></div>
-<div id="sy" hidden><div class="tph"><b>Auto-sync</b><button id="syx">Close</button></div>
-<p style="margin:4px 0 8px">Paste your GitHub token for sp-ride. It stays on this phone only.</p>
-<input id="syt" type="password" autocomplete="off" placeholder="github_pat_…" style="width:100%;font:16px system-ui;padding:10px;border:2px solid #111;border-radius:10px">
-<button class="big" id="sys">Save and sync now</button><button class="big alt" id="syo">Turn off auto-sync</button><p id="sym" style="margin:8px 0 0;color:#555"></p></div>
-<div id="tp" hidden><div class="tph"><b>Tracks</b><button id="tpx" aria-label="Close">Done</button></div><div style="display:flex;gap:8px;margin-bottom:6px"><button id="tpAll" style="flex:1">Show all</button><button id="tpNone" style="flex:1">Hide all</button></div><div id="tpl"></div><button id="tpn" class="big">+ Start a new track</button><button id="nmSy" class="big" style="background:#fff;color:#111">Auto-sync settings</button></div>
+<div id="wrap"><div id="map"></div></div>
+<div id="top" class="card"><select id="loop" aria-label="Area"></select>
+ <div><div id="sum">Loading…</div><div id="key"><span class="k" style="background:#d7261e"></span>to film<span class="k" style="background:#30d158"></span>done<span class="k" style="background:repeating-linear-gradient(90deg,#555 0 5px,transparent 5px 8px)"></span>suggested order</div></div></div>
+<div id="gps">GPS: starting…</div><div id="rec">● REC</div>
+<button id="cmp" class="btn" aria-label="North up or heading up"><svg viewBox="0 0 40 40"><path d="M20 4l7 16H13z" fill="#e5332a"/><path d="M20 36l-7-16h14z" fill="#8e8e93"/></svg></button>
+<button id="bm" class="btn">Sat</button><button id="ctr" class="btn">◎ Recenter</button><button id="menu" class="btn" aria-label="Menu">☰</button>
+<div id="near" class="card"><svg viewBox="0 0 40 40" id="narr"><path d="M20 3l11 30-11-7-11 7z" fill="#d7261e"/></svg><div id="ntx">Waiting for GPS…</div></div>
+<div id="pn" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const AR={
- start:'M50 88V20M30 40l20-22 20 22',
- straight:'M50 88V14M28 36l22-24 22 24',
- left:'M62 90V50q0-14-14-14H16M34 18L14 36l20 18',
- right:'M38 90V50q0-14 14-14h32M66 18l20 18-20 18',
- kleft:'M60 90V56L30 24M28 46V22h24',
- kright:'M40 90V56l30-32M72 46V22H48',
- uturn:'M66 90V40q0-22-20-22T26 40v26M10 52l16 18 16-18'};
-let LOOPS=[],L=null,step=0,idx=0,me=null,meDot=null,line=null,auto=true,cum=[];
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById(id);const LL=window.L;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const map=window.L.map('map',{zoomControl:false,attributionControl:true,preferCanvas:true});
-let MBX='';
-const mbx=st=>window.L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/'+st+'/tiles/512/{z}/{x}/{y}@2x?access_token='+MBX,{tileSize:512,zoomOffset:-1,maxZoom:21,attribution:'© Mapbox © OpenStreetMap'});
-let BASES=null,bi=0;
-function initBase(){BASES=[['Map',mbx('streets-v12')],['Sat',mbx('satellite-streets-v12')]];BASES[0][1].addTo(map);BASES[0][1].bringToBack();try{if(localStorage.getItem('sp_base')==='1')swapBase()}catch(e){}}
-function swapBase(){map.removeLayer(BASES[bi][1]);bi=(bi+1)%BASES.length;BASES[bi][1].addTo(map);BASES[bi][1].bringToBack();$('bm').textContent=BASES[(bi+1)%BASES.length][0];try{localStorage.setItem('sp_base',bi)}catch(e){}}
-let follow=true;map.on('dragstart',()=>{follow=false;$('ctr').classList.add('on')});
-let mapRot=0,headUp=false;try{headUp=localStorage.getItem('sp_hu')==='1'}catch(e){}
-function rotMap(h){mapRot=h;$('map').style.transform=`translate(-50%,-50%) rotate(${-h}deg)`;const c=$('cmp').querySelector('svg');c.style.transform=`rotate(${-h}deg)`}
-function setHU(v){headUp=v;try{localStorage.setItem('sp_hu',v?'1':'0')}catch(e){};$('cmp').classList.toggle('hd',v);if(!v)rotMap(0);else setPuck()}
-$('cmp').onclick=()=>setHU(!headUp);
-setTimeout(()=>{map.invalidateSize();$('cmp').classList.toggle('hd',headUp)},50);
-const ren=window.L.canvas({padding:.3});
-let layer=window.L.layerGroup().addTo(map);
-const fmt=ft=>ft<1000?`${Math.max(0,Math.round(ft/10)*10)} ft`:`${(ft/5280).toFixed(2)} mi`;
 const DEG=Math.PI/180;
-function ftDist(a,b){const x=(b[1]-a[1])*Math.cos((a[0]+b[0])/2*DEG)*364320,y=(b[0]-a[0])*364320;return Math.hypot(x,y)}
-const AB=n=>String(n||'').replace(/\bStreet\b/,'St').replace(/\bAvenue\b/,'Ave').replace(/\bBoulevard\b/,'Blvd').replace(/\bDrive\b/,'Dr').replace(/\bRoad\b/,'Rd').replace(/\bHighway\b/,'Hwy').replace(/\bLane\b/,'Ln').replace(/\bCourt\b/,'Ct').replace(/\bPlace\b/,'Pl').replace(/^(North|South|East|West) /,m=>m[0]+' ');
-function words(s){
-  const t={start:'Head out on',straight:'Continue onto',left:'Turn left onto',right:'Turn right onto',kleft:'Bear left onto',kright:'Bear right onto',uturn:'Make a U-turn on'}[s.a];
-  return `${t} ${AB(s.full||s.st)}`;
-}
-function sideText(s){return s.film?(s.side==='LEFT'?'◀ RIDE LEFT SIDEWALK':'RIDE RIGHT SIDEWALK ▶')+(s.u?' · U-turn at end':''):'Just ride, no filming'}
-function nextText(n){return (n.cross&&n.cross.length?'cross '+n.cross.join(', then ')+', then ':'')+sideText(n)}
-function draw(){
-  const s=L.steps[step],n=L.steps[step+1];
-  // banner shows the NEXT manoeuvre while riding the current step
-  const show=n||s;
-  $('arrow').innerHTML=`<path d="${AR[n?n.a:'straight']}" fill="none" stroke="#111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`;
-  let d=n?(cum[n.i]-cum[Math.min(idx,n.i)]):0;
-  if(!n){$('dist').textContent=fmt(cum[cum.length-1]-cum[Math.min(idx,cum.length-1)]);$('street').textContent='Arrive back at your car';}
-  else{$('dist').textContent=fmt(d);$('street').textContent=words(n);}
-  const cx=$('cross');
-  if(n&&n.cross&&n.cross.length){cx.hidden=false;cx.textContent='⇄ CROSS '+n.cross.join(', then ')+' first';}
-  else cx.hidden=true;
-  const side=$('side'); side.className=s.film?'film':'ride'; side.textContent='Now: '+sideText(s);
-  $('then').innerHTML=n?`Then: ${esc(nextText(n))}`:'Loop finished after this. ☰ → Next loop to keep riding.';
-  const e1=n?n.i:L.line.length-1, n2=L.steps[step+2], e2=n2?n2.i:L.line.length-1;
-  const cur=Math.max(s.i,Math.min(idx,e1));
-  done.setLatLngs(L.line.slice(0,cur+1));
-  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v11.3</small>`;}
-  aheadC.setLatLngs(L.line.slice(e1,e2+1));ahead.setLatLngs(L.line.slice(e1,e2+1));
-  hlC.setLatLngs(L.line.slice(cur,e1+1));hl.setLatLngs(L.line.slice(cur,e1+1));
-  hl.setStyle({color:s.film?'#0a84ff':'#5e5ce6'});
-  arrows.clearLayers();
-  let acc=0;for(let i=cur+1;i<=e2;i++){acc+=ftDist(L.line[i-1],L.line[i]);if(acc>=120){acc=0;const b=bear(L.line[i-1],L.line[i]);
-    window.L.marker(L.line[i],{interactive:false,keyboard:false,icon:window.L.divIcon({className:'ar',html:`<svg viewBox="0 0 20 20" style="transform:translate(-50%,-50%) rotate(${b}deg)"><path d="M10 3l6 12-6-3-6 3z" fill="#fff"/></svg>`,iconSize:[0,0]})}).addTo(arrows)}}
-}
-let hl,hlC,ahead,aheadC,done,arrows,ridL,ridden=null,ridPct=0;
-function load(k,rot){
-  L=rot||LOOPS[k];step=0;idx=0;lastOn=0;rr=null;rrPath=null;layer.clearLayers();
-  cum=[0];for(let i=1;i<L.line.length;i++)cum.push(cum[i-1]+ftDist(L.line[i-1],L.line[i]));
-    L.steps.forEach((s,j)=>{const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;
-    window.L.polyline(L.line.slice(s.i,e+1),{color:s.film?'#d7261e':'#6b6b6b',weight:s.film?4:2,opacity:.45,renderer:ren}).addTo(layer)});
-  done=window.L.polyline([],{color:'#8e8e93',weight:6,opacity:.8,renderer:ren}).addTo(layer);
-  ridL=window.L.polyline([],{color:'#30d158',weight:8,opacity:.95,renderer:ren}).addTo(layer);ridden=null;setTimeout(paintRidden,300);
-  aheadC=window.L.polyline([],{color:'#fff',weight:13,opacity:.9,renderer:ren}).addTo(layer);
-  ahead=window.L.polyline([],{color:'#64a8ff',weight:8,opacity:.95,renderer:ren}).addTo(layer);
-  hlC=window.L.polyline([],{color:'#fff',weight:16,renderer:ren}).addTo(layer);
-  hl=window.L.polyline([],{color:'#0a84ff',weight:11,renderer:ren}).addTo(layer);
-  arrows=window.L.layerGroup().addTo(layer);
-  window.L.circleMarker(L.park,{radius:9,color:'#111',weight:3,fillColor:'#ffd400',fillOpacity:1,renderer:ren}).bindTooltip('Car').addTo(layer);
-  meDot=null;trail=null;map.fitBounds(window.L.polyline(L.line).getBounds(),{padding:[20,20]});
-  draw();
-}
-function setStep(k){if(!navOn){navOn=true;$('cue').classList.remove('stop');$('nmStop').textContent='Stop navigation'}clearRR();step=Math.max(0,Math.min(L.steps.length-1,k));idx=L.steps[step].i;draw();
-  if(!me)map.panTo(L.steps[step].at);}
-$('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');map.setView(me||L.steps[step].at,Math.max(map.getZoom(),17))};
-$('bm').onclick=()=>{if(BASES)swapBase()};
-$('next').onclick=()=>setStep(step+1);
-$('back').onclick=()=>setStep(step-1);
-$('loop').onchange=e=>load(+e.target.value);
-let offSince=0,lastQ=null,heading=null;
-let SID=new Date().toISOString().replace(/[:.]/g,'-');
-let buf=[],chunk=0,saved=0,db=null,lastRec=0;
-(async()=>{try{if(window.claude&&claude.use){db=await claude.use('db')}}catch(e){db=null}})();
+function ft(a,b){const x=(b[1]-a[1])*Math.cos((a[0]+b[0])/2*DEG)*364320,y=(b[0]-a[0])*364320;return Math.hypot(x,y)}
 function bear(a,b){const y=(b[1]-a[1])*Math.cos(a[0]*DEG),x=b[0]-a[0];return (Math.atan2(y,x)/DEG+360)%360}
-async function flush(force){
-  if(!buf.length||(!force&&buf.length<60))return;
-  const pts=buf.splice(0);
-  try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({loop:L&&L.id,pts}))}catch(e){}
-  if(db){try{await db.doc('tracks/'+SID+'_'+String(chunk).padStart(4,'0')).set({session:SID,chunk,loop:L&&L.id,pts:JSON.stringify(pts),saved:Date.now()});saved+=pts.length}catch(e){}}
-  chunk++;
-}
-setInterval(()=>flush(false),15000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)flush(true)});
-function segD(q,i){const a=L.line[i],b=L.line[Math.min(i+1,L.line.length-1)];const cs=Math.cos(q[0]*DEG)*364320;
-  const ax=(a[1]-q[1])*cs,ay=(a[0]-q[0])*364320,bx=(b[1]-q[1])*cs,by=(b[0]-q[0])*364320;const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
-  let t=l2?-(ax*dx+ay*dy)/l2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(ax+t*dx,ay+t*dy)}
-function onPos(p){
-  const q=[p.coords.latitude,p.coords.longitude];
-  gpsCourse=(p.coords.speed!=null&&p.coords.speed>1.5&&p.coords.heading!=null&&!isNaN(p.coords.heading))?p.coords.heading:null;
-  const t=Date.now();
-  if(lastQ&&ftDist(lastQ,q)>8)heading=bear(lastQ,q);
-  if(!lastQ||ftDist(lastQ,q)>8||t-lastRec>5000){lastRec=t;
-    if(recOn){buf.push([+q[0].toFixed(5),+q[1].toFixed(5),Math.round(p.coords.accuracy),t,L?L.id:'',step]);nPts++}
-    showRec();}
-  lastQ=q;me=q;
-  if(!meDot)meDot=window.L.marker(q,{interactive:false,zIndexOffset:1000,icon:window.L.divIcon({className:'puck',html:'<svg viewBox="0 0 40 40"><path class="cone" d="M20 2l9 16H11z" fill="#0a84ff" opacity=".55"/><circle cx="20" cy="20" r="9" fill="#0a84ff" stroke="#fff" stroke-width="4"/></svg>',iconSize:[40,40],iconAnchor:[20,20]})}).addTo(layer);else meDot.setLatLng(q);
-  setPuck();
-  if(!trail)trail=window.L.polyline([],{color:'#1a73e8',weight:3,opacity:.7,renderer:ren}).addTo(layer);
-  trail.addLatLng(q);
-  if(!navOn){$('status').textContent=`GPS ±${Math.round(p.coords.accuracy*3.28)} ft · navigation stopped`;if(follow){if(map.getZoom()<17)map.setView(q,17,{animate:false});else map.panTo(q,{animate:false})}return}
-  // snap: normally a window ahead; when off route for a while, search everything ahead
-  // only look a short way ahead along the route so a loop that passes near itself (or ends at the car) never jumps ahead
-  let best=-1,bd=1e9;const lo=Math.max(0,idx-15);let hi=idx;while(hi<L.line.length-1&&cum[hi]-cum[idx]<1200)hi++;
-  for(let i=lo;i<=hi;i++){const d=segD(q,i);if(d<bd-5){bd=d;best=i}}
-  // rejoining at the point the reroute chose
-  if(bd>=120&&rrTi!=null){let k2=rrTi;let h2=k2;while(h2<L.line.length-1&&cum[h2]-cum[k2]<1200)h2++;
-    for(let i=Math.max(0,k2-15);i<=h2;i++){const d=segD(q,i);if(d<bd-5){bd=d;best=i}}}
-  const on=bd<120;
-  if(on){offSince=0;idx=best;lastOn=idx;clearRR();let k=step;while(L.steps[k+1]&&L.steps[k+1].i<=idx)k++;step=k;draw();$('cue').classList.remove('off');}
-  else{if(!offSince)offSince=t;offRoute(q,best,bd);}
-  $('status').textContent=`GPS ±${Math.round(p.coords.accuracy*3.28)} ft · ${on?'on route':'off route '+Math.round(bd)+' ft'}`;
-  if(follow){if(map.getZoom()<18)map.setView(q,18,{animate:false});else map.panTo(q,{animate:false})}
-}
-let trail=null;
-let rrTi=null,G=null,GN=[],lastOn=0,rr=null,rrC=null,rrAt=0,rrPath=null;
-fetch('streets.json').then(r=>r.json()).then(S=>{const id=new Map();const adj=[];
-  const nd=p=>{const k=p[0].toFixed(5)+','+p[1].toFixed(5);let i=id.get(k);if(i===undefined){i=GN.length;id.set(k,i);GN.push(p);adj.push([])}return i};
-  S.lines.forEach((l,li)=>{let d=0;for(let i=1;i<l.length;i++)d+=ftDist(l[i-1],l[i]);const a=nd(l[0]),b=nd(l[l.length-1]);const nm=S.names?S.names[S.ni[li]]:'';
-    adj[a].push([b,d,l,nm]);adj[b].push([a,d,l.slice().reverse(),nm])});
-  G=adj}).catch(()=>{});
-function nearNode(q){let bi=-1,bd=1e9;for(let i=0;i<GN.length;i++){const d=ftDist(q,GN[i]);if(d<bd){bd=d;bi=i}}return bi}
-function route(a,b){const n=GN.length,D=new Float64Array(n).fill(1e18),P=new Int32Array(n).fill(-1),PE=new Array(n),seen=new Uint8Array(n);D[a]=0;
-  for(;;){let u=-1,m=1e18;for(let i=0;i<n;i++)if(!seen[i]&&D[i]<m){m=D[i];u=i}if(u<0||u===b)break;seen[u]=1;
-    for(const [v,w,l,nm] of G[u])if(D[u]+w<D[v]){D[v]=D[u]+w;P[v]=u;PE[v]=[l,nm]}}
-  if(P[b]<0&&a!==b)return null;const segs=[];for(let v=b;v!==a;v=P[v])segs.push(PE[v]);segs.reverse();
-  const pts=[],mv=[];for(const [l,nm] of segs){const st=pts.length?pts.length-1:0;if(!mv.length||mv[mv.length-1].nm!==nm)mv.push({nm,i:st});pts.push(...(pts.length?l.slice(1):l))}
-  pts.mv=mv;return pts}
-function offRoute(q,best,bd){
-  $('cue').classList.add('off');
-  const now=Date.now();
-  if(now-rrAt>5000||rrTi==null){rrTi=chooseRejoin(q)}
-  const ti=rrTi,tgt=L.line[ti];
-  if(G&&(now-rrAt>5000||!rrPath)){rrAt=now;const a=nearNode(q),b=nearNode(tgt);const pth=route(a,b);rrPath=pth?[q,...pth,tgt]:[q,tgt];rrPath.mv=pth&&pth.mv?pth.mv.map(m=>({nm:m.nm,i:m.i+1})):[]}
-  else if(rrPath)rrPath[0]=q;
-  const path=rrPath||[q,tgt];
-  if(!rr){rrC=window.L.polyline([],{color:'#fff',weight:13,renderer:ren}).addTo(layer);rr=window.L.polyline([],{color:'#0a84ff',weight:9,lineCap:'round',renderer:ren}).addTo(layer)}
-  rrC.setLatLngs(path);rr.setLatLngs(path);
-  const mv=(rrPath&&rrPath.mv)||[];
-  // where am I along the path
-  let pi=0,pd=1e18;for(let i=0;i<path.length;i++){const d=ftDist(q,path[i]);if(d<pd){pd=d;pi=i}}
-  const along=i=>{let d=0;for(let j=Math.max(pi,1);j<=i;j++)d+=ftDist(path[j-1],path[j]);return d};
-  let tot=along(path.length-1)+pd;
-  // next maneuver after my position (skip the leg I'm on)
-  let nx=null;for(let m=0;m<mv.length;m++){if(mv[m].i>pi){nx=mv[m];break}}
-  let a='straight',dd=tot,label='';
-  if(nx&&nx.i>0&&nx.i<path.length-1){const bi=bear(path[Math.max(nx.i-1,0)],path[nx.i]),bo=bear(path[nx.i],path[Math.min(nx.i+1,path.length-1)]);
-    const t=((bo-bi+540)%360)-180;a=Math.abs(t)<25?'straight':t>150||t<-150?'uturn':t>0?(t<60?'kright':'right'):(t>-60?'kleft':'left');
-    dd=along(nx.i)+pd;label=({straight:'Continue onto',kright:'Bear right onto',right:'Turn right onto',kleft:'Bear left onto',left:'Turn left onto',uturn:'Make a U-turn on'})[a]+' '+(nx.nm||'the street')}
-  else{const cur=mv.length?mv[mv.length-1].nm:'';label='Rejoin the route'+(cur?' on '+cur:'')}
-  $('arrow').innerHTML=`<path d="${AR[a]}" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`;
-  $('dist').textContent=fmt(dd);
-  let k=0;while(L.steps[k+1]&&L.steps[k+1].i<=ti)k++;
-  $('street').textContent=label;
-  $('cross').hidden=true;
-  const sd=$('side');sd.className='ride';sd.textContent=`To the route: ${fmt(tot)} · then `+(L.steps[k].film?(L.steps[k].side==='LEFT'?'◀ LEFT SIDEWALK':'RIGHT SIDEWALK ▶'):'just ride');
-  $('then').textContent='Rerouting to where you left the route. Your path is being recorded.';
-}
-function clearRR(){rrPath=null;rrTi=null;if(rr){rr.setLatLngs([]);rrC.setLatLngs([])}}
-let compass=null,compOn=false;
-let gpsCourse=null;
-function faceDir(){return gpsCourse!=null?gpsCourse:(compass!=null?compass:heading)}
+function segD(q,a,b){const cs=Math.cos(q[0]*DEG)*364320;const ax=(a[1]-q[1])*cs,ay=(a[0]-q[0])*364320,bx=(b[1]-q[1])*cs,by=(b[0]-q[0])*364320;const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;let t=l2?-(ax*dx+ay*dy)/l2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(ax+t*dx,ay+t*dy)}
+function lineD(q,l){let d=1e9;for(let i=1;i<l.length;i++)d=Math.min(d,segD(q,l[i-1],l[i]));return l.length===1?ft(q,l[0]):d}
+const fmt=f=>f<1000?`${Math.round(f/10)*10} ft`:`${(f/5280).toFixed(1)} mi`;
+const map=LL.map('map',{zoomControl:false,preferCanvas:true});const ren=LL.canvas({padding:.3});
+let MBX='',BASES=null,bi=0;
+const mbx=st=>LL.tileLayer('https://api.mapbox.com/styles/v1/mapbox/'+st+'/tiles/512/{z}/{x}/{y}@2x?access_token='+MBX,{tileSize:512,zoomOffset:-1,maxZoom:21,attribution:'© Mapbox © OpenStreetMap'});
+function initBase(){BASES=[['Map',mbx('streets-v12')],['Sat',mbx('satellite-streets-v12')]];BASES[0][1].addTo(map);try{if(localStorage.getItem('sp_base')==='1')swapBase()}catch(e){}}
+function swapBase(){map.removeLayer(BASES[bi][1]);bi=1-bi;BASES[bi][1].addTo(map);BASES[bi][1].bringToBack();$('bm').textContent=BASES[1-bi][0];try{localStorage.setItem('sp_base',bi)}catch(e){}}
+$('bm').onclick=()=>BASES&&swapBase();
+let follow=true;map.on('dragstart',()=>{follow=false;$('ctr').classList.add('on')});
+// heading up / north up
+let mapRot=0,headUp=false;try{headUp=localStorage.getItem('sp_hu')==='1'}catch(e){}
+function rotMap(h){mapRot=h;$('map').style.transform=`translate(-50%,-50%) rotate(${-h}deg)`;$('cmp').querySelector('svg').style.transform=`rotate(${-h}deg)`;showNear()}
+function setHU(v){headUp=v;try{localStorage.setItem('sp_hu',v?'1':'0')}catch(e){};$('cmp').classList.toggle('hd',v);if(!v)rotMap(0);else setPuck()}
+$('cmp').onclick=()=>setHU(!headUp);$('cmp').classList.toggle('hd',headUp);
+let compass=null,gpsCourse=null,heading=null;
+const faceDir=()=>gpsCourse!=null?gpsCourse:(compass!=null?compass:heading);
 function setPuck(){const h=faceDir();if(headUp&&h!=null){let d=((h-mapRot)+540)%360-180;if(Math.abs(d)>4)rotMap(mapRot+d)}
-  const sv=meDot&&meDot.getElement()&&meDot.getElement().querySelector('svg');if(!sv)return;sv.style.transform=h==null?'':`rotate(${h}deg)`;}
-function onOri(e){let h=null;if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=(360-e.alpha)%360;
-  if(h==null)return;const so=(screen.orientation&&screen.orientation.angle)||window.orientation||0;compass=(h+so+360)%360;setPuck();}
-function startCompass(){if(compOn)return;compOn=true;
-  const D=window.DeviceOrientationEvent;
-  if(D&&typeof D.requestPermission==='function'){D.requestPermission().then(r=>{if(r==='granted')addEventListener('deviceorientation',onOri)}).catch(()=>{compOn=false})}
-  else{addEventListener('deviceorientationabsolute',onOri);addEventListener('deviceorientation',onOri)}}
-document.addEventListener('click',startCompass,{once:false,capture:true});
-let recOn=true,nPts=0;try{recOn=localStorage.getItem('sp_rec')!=='0'}catch(e){}
-function showRec(){const r=$('rec');r.textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');r.classList.toggle('paused',!recOn)}
-$('rec').onclick=()=>{recOn=!recOn;try{localStorage.setItem('sp_rec',recOn?'1':'0')}catch(e){};if(!recOn)flush(true);showRec()};
-showRec();
-const TC=['#bf5af2','#ff9f0a','#30d158','#ff375f','#64d2ff','#ac8e68'];
-let tlay={},tvis={};try{tvis=JSON.parse(localStorage.getItem('sp_tvis')||'{}')}catch(e){}
-function tracks(){const T={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('sp_track_'))continue;
-  const r=k.slice(9),u=r.lastIndexOf('_'),sid=r.slice(0,u),c=+r.slice(u+1);const o=JSON.parse(localStorage.getItem(k));
-  (T[sid]=T[sid]||{sid,ch:[],pts:[],loops:new Set()}).ch.push(c);T[sid].pts.push(...o.pts);if(o.loop)T[sid].loops.add(o.loop)}}catch(e){}
-  if(buf.length){(T[SID]=T[SID]||{sid:SID,ch:[],pts:[],loops:new Set()}).pts.push(...buf)}
-  return Object.values(T).map(t=>(t.pts.sort((a,b)=>a[3]-b[3]),t)).sort((a,b)=>b.sid.localeCompare(a.sid))}
-function tname(sid){const d=new Date(sid.replace(/T(\d+)-(\d+)-(\d+)-(\d+)Z/,'T$1:$2:$3.$4Z'));return isNaN(d)?sid:d.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
-function tlen(p){let d=0;for(let i=1;i<p.length;i++)d+=ftDist(p[i-1],p[i]);return d}
-function drawTracks(){const T=tracks();T.forEach((t,n)=>{const col=TC[n%TC.length];
-  if(tlay[t.sid]){map.removeLayer(tlay[t.sid]);delete tlay[t.sid]}
-  if(tvis[t.sid]&&t.sid!==SID)tlay[t.sid]=window.L.polyline(t.pts.map(p=>[p[0],p[1]]),{color:col,weight:4,opacity:.8,renderer:ren}).addTo(map)});return T}
-function gpx(t){return '<?xml version="1.0"?><gpx version="1.1" creator="ride"><trk><name>Ride '+t.sid+'</name><trkseg>'+t.pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"><time>${new Date(p[3]).toISOString()}</time><desc>${esc(p[4])} step ${p[5]} acc ${p[2]}m</desc></trkpt>`).join('')+'</trkseg></trk></gpx>'}
-function share(t){const f=new File([gpx(t)],'santa-paula-ride-'+t.sid.slice(0,16)+'.gpx',{type:'application/gpx+xml'});
-  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}}
-function panel(){flush(true);const T=drawTracks();
-  $('tpl').innerHTML=T.length?T.map((t,n)=>`<div class="tr${t.sid===SID?' act':''}" data-s="${esc(t.sid)}"><div class="nm"><span class="sw" style="background:${t.sid===SID?'#0a84ff':TC[n%TC.length]}"></span>${esc(tname(t.sid))}${t.sid===SID?' · recording here':''}</div>
-   <div class="meta">${t.pts.length} pts · ${(tlen(t.pts)/5280).toFixed(1)} mi · ${esc([...t.loops].join(', ')||'no loop')}</div>
-   <div class="bt">${t.sid===SID?'':`<button data-a="add">Add to this</button><button data-a="vis">${tvis[t.sid]?'Hide':'Show'}</button>`}<button data-a="sav">Save / send</button><button data-a="del" class="del">Delete</button></div></div>`).join(''):'<p>No tracks yet.</p>';
-  $('tp').hidden=false}
-$('tpl').onclick=e=>{const b=e.target.closest('button');if(!b)return;const sid=b.closest('.tr').dataset.s,a=b.dataset.a;const t=tracks().find(x=>x.sid===sid);
-  if(a==='vis'){tvis[sid]=!tvis[sid];try{localStorage.setItem('sp_tvis',JSON.stringify(tvis))}catch(e){};panel()}
-  else if(a==='sav'&&t)share(t);
-  else if(a==='add'){flush(true);SID=sid;chunk=t?Math.max(-1,...t.ch)+1:0;nPts=t?t.pts.length:0;if(trail)trail.setLatLngs(t?t.pts.map(p=>[p[0],p[1]]):[]);showRec();panel()}
-  else if(a==='del'){if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to delete';setTimeout(()=>{b.classList.remove('arm');b.textContent='Delete'},4000);return}
-    try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'+sid+'_'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k))}catch(e){}
-    if(sid===SID){buf=[];nPts=0;chunk=0;if(trail)trail.setLatLngs([]);showRec()}
-    delete tvis[sid];if(tlay[sid]){map.removeLayer(tlay[sid]);delete tlay[sid]}panel()}};
-$('nmTr').onclick=()=>{$('nm').hidden=true;panel()};$('tpx').onclick=()=>{$('tp').hidden=true;paintRidden()};
-$('tpAll').onclick=()=>{for(const t of tracks())tvis[t.sid]=true;try{localStorage.setItem('sp_tvis',JSON.stringify(tvis))}catch(e){};panel()};
-$('tpNone').onclick=()=>{for(const t of tracks())tvis[t.sid]=false;try{localStorage.setItem('sp_tvis',JSON.stringify(tvis))}catch(e){};panel()};
-$('tpn').onclick=()=>{flush(true);SID=new Date().toISOString().replace(/[:.]/g,'-');chunk=0;nPts=0;buf=[];if(trail)trail.setLatLngs([]);showRec();panel()};
-setTimeout(drawTracks,1500);
-function paintRidden(){if(!L||!ridL)return;
-  const pts=[];for(const t of tracks())pts.push(...t.pts);
-  const C=0.0004,grid=new Map();for(const p of pts){const k=Math.floor(p[0]/C)+','+Math.floor(p[1]/C);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
-  const near=q=>{const a=Math.floor(q[0]/C),b=Math.floor(q[1]/C),o=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const g=grid.get((a+i)+','+(b+j));if(g)o.push(...g)}return o};
-  const R=new Uint8Array(L.line.length);const cs=Math.cos(L.line[0][0]*DEG)*364320;
-  L.steps.forEach((s,j)=>{const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;
-    const f0=L.line[s.i],f1=L.line[Math.min(s.i+1,e)];const r0=[(f1[1]-f0[1])*cs,(f1[0]-f0[0])*364320];
-    for(let k=s.i;k<=e;k++){const a=L.line[Math.max(k-1,s.i)],b=L.line[Math.min(k+1,e)];let tx=(b[1]-a[1])*cs,ty=(b[0]-a[0])*364320;const n=Math.hypot(tx,ty)||1;tx/=n;ty/=n;
-      let want=s.side==='LEFT'?1:-1;if(s.u&&(tx*r0[0]+ty*r0[1])<0)want=-want;
-      for(const p of near(L.line[k])){const vx=(p[1]-L.line[k][1])*cs,vy=(p[0]-L.line[k][0])*364320;const al=vx*tx+vy*ty,cr=tx*vy-ty*vx;
-        if(Math.abs(al)>45||Math.abs(cr)>75)continue;
-        if(!s.film||cr*want>0){R[k]=1;break}}}});
-  const segs=[];let cur=null;for(let k=0;k<R.length;k++){if(R[k]){if(!cur){cur=[];segs.push(cur);if(k)cur.push(L.line[k-1])}cur.push(L.line[k])}else cur=null}
-  ridden=R;ridL.setLatLngs(segs);
-  let tot=0,got=0;L.steps.forEach((s,j)=>{if(!s.film)return;const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;for(let k=s.i+1;k<=e;k++){const d=ftDist(L.line[k-1],L.line[k]);tot+=d;if(R[k]&&R[k-1])got+=d}});
-  ridPct=tot?Math.round(100*got/tot):0;}
-setInterval(paintRidden,15000);
-let navOn=true;
-function stopNav(){navOn=false;clearRR();const c=$('cue');c.classList.remove('off');c.classList.add('stop');
-  $('arrow').innerHTML='';$('dist').textContent='Navigation stopped';$('street').textContent='☰ → Resume navigation';$('cross').hidden=true;
-  const sd=$('side');sd.className='ride';sd.textContent='Free ride · track still recording if REC is on';$('then').textContent='';
-  for(const l of [hl,hlC,ahead,aheadC,done])l&&l.setLatLngs([]);arrows&&arrows.clearLayers();}
-function resumeAt(k){navOn=true;$('cue').classList.remove('stop');offSince=0;
-  idx=k;lastOn=k;let j=0;while(L.steps[j+1]&&L.steps[j+1].i<=k)j++;step=j;rrPath=null;rrAt=0;draw();
-  if(me&&ftDist(me,L.line[k])>=120){offSince=Date.now();offRoute(me,k,ftDist(me,L.line[k]))}}
-function nearestUnridden(){paintRidden();if(me)return chooseRejoin(me);const q=me||L.steps[step].at;let best=-1,bd=1e18;
-  for(let j=0;j<L.steps.length;j++){const s=L.steps[j];if(!s.film)continue;const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;
-    for(let k=s.i;k<=e;k++){if(ridden&&ridden[k])continue;const d=ftDist(q,L.line[k]);if(d<bd){bd=d;best=k}}}
-  return best<0?null:best}
-$('menu').onclick=()=>{$('nm').hidden=false};$('nmx').onclick=()=>{$('nm').hidden=true};
-$('nmStop').onclick=()=>{$('nm').hidden=true;if(navOn){stopNav();$('nmStop').textContent='Resume navigation'}else{const k=chooseRejoin(me||L.steps[step].at);resumeAt(k);$('nmStop').textContent='Stop navigation'}};
+  const sv=meDot&&meDot.getElement()&&meDot.getElement().querySelector('svg');if(sv)sv.style.transform=h==null?'':`rotate(${h}deg)`}
+function onOri(e){let h=e.webkitCompassHeading!=null?e.webkitCompassHeading:(e.absolute&&e.alpha!=null?(360-e.alpha)%360:null);if(h==null)return;compass=h;setPuck()}
+let compOn=false;document.addEventListener('click',()=>{if(compOn)return;compOn=true;const D=window.DeviceOrientationEvent;
+  if(D&&typeof D.requestPermission==='function')D.requestPermission().then(r=>{if(r==='granted')addEventListener('deviceorientation',onOri)}).catch(()=>{compOn=false});
+  else{addEventListener('deviceorientationabsolute',onOri);addEventListener('deviceorientation',onOri)}},true);
 
-// pick where to rejoin: nearest unridden filming point, penalised for unridden filming it would skip
-function chooseRejoin(q){if(!ridden)paintRidden();const R=ridden||new Uint8Array(L.line.length);
-  const film=new Uint8Array(L.line.length);L.steps.forEach((s,j)=>{if(!s.film)return;const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;for(let k=s.i;k<=e;k++)film[k]=1});
-  let first=-1;for(let k=0;k<L.line.length;k++)if(film[k]&&!R[k]){first=k;break}
-  if(first<0)return Math.min(lastOn,L.line.length-1);
-  let best=first,bs=1e18,skipped=0;
-  for(let k=first;k<L.line.length;k++){if(k>first&&film[k-1]&&!R[k-1])skipped+=ftDist(L.line[k-1],L.line[k]);
-    if(!film[k]||R[k])continue;const sc=ftDist(q,L.line[k])+1.5*skipped;if(sc<bs){bs=sc;best=k}}
-  return best}
-// rotate the closed loop so it starts at line index k (the loop starts and ends at the car)
-function rotated(O,k){const n=O.line.length;if(k<=0||k>=n-1)return O;
-  const line=O.line.slice(k).concat(O.line.slice(1,k+1));const off=n-k-1;
-  const steps=[];let cur=null;for(const s of O.steps)if(s.i<=k)cur=s;
-  steps.push(Object.assign({},cur,{i:0,a:'start',cross:[]}));
-  for(const s of O.steps){if(s.i>k)steps.push(Object.assign({},s,{i:s.i-k}))}
-  for(const s of O.steps){if(s.i<k&&s.i+off>0){const t=Object.assign({},s,{i:s.i+off});if(t.a==='start')t.a='straight';if(t.i<line.length-1)steps.push(t)}}
-  steps.sort((a,b)=>a.i-b.i);const ded=[];for(const s of steps){if(ded.length&&ded[ded.length-1].i===s.i)continue;ded.push(s)}
-  return Object.assign({},O,{line,steps:ded})}
-$('nmHere').onclick=()=>{$('nm').hidden=true;const q=me;if(!q){$('dist').textContent='Waiting for GPS…';return}
-  const i0=+$('loop').value,O=LOOPS[i0];if(!ridden)paintRidden();
-  let best=0,bd=1e18;O.line.forEach((p,i)=>{const d=ftDist(q,p);if(d<bd){bd=d;best=i}});
-  load(i0,rotated(O,best));navOn=true;$('cue').classList.remove('stop');draw();};
-$('nmNx').onclick=()=>{$('nm').hidden=true;const q=me||L.line[L.line.length-1];const cur=+$('loop').value;
-  let bk=-1,bd=1e18;LOOPS.forEach((l,k)=>{if(k===cur)return;let d=1e18;for(let i=0;i<l.line.length;i+=3){const x=ftDist(q,l.line[i]);if(x<d)d=x}if(d<bd){bd=d;bk=k}});
-  if(bk<0)return;$('loop').value=bk;load(bk);navOn=true;$('cue').classList.remove('stop');const k=chooseRejoin(q);resumeAt(k);};
-// ---- auto-sync: encrypted track chunks to the sp-ride repo
-let syncing=false;var syncMsg='';
-const GHAPI='https://api.github.com/repos/gentecsol1/sp-ride/contents/tracks/';
-function ghTok(){try{return localStorage.getItem('sp_gh')||''}catch(e){return ''}}
+// ---- data and drawing
+let D=null,cur=-1,me=null,meDot=null,trail=null;
+let DONE={};try{DONE=JSON.parse(localStorage.getItem('sp_done20')||'{}')}catch(e){}
+const ptDone=(si,pi)=>D.st[si].done[pi]||DONE[si+'_'+pi];
+const stDone=si=>D.st[si].pts.every((_,pi)=>ptDone(si,pi));
+const gRoute=LL.layerGroup().addTo(map),gDone=LL.layerGroup().addTo(map),gRed=LL.layerGroup().addTo(map),gPts=LL.layerGroup().addTo(map),gMe=LL.layerGroup().addTo(map);
+const inView=si=>cur<0||D.st[si].loop===cur;
+function drawAll(){gRoute.clearLayers();gDone.clearLayers();gRed.clearLayers();gPts.clearLayers();
+  D.loops.forEach((l,k)=>{if(cur>=0&&k!==cur)return;
+    LL.polyline(l.line,{color:'#444',weight:3,opacity:.55,dashArray:'6 7',renderer:ren}).addTo(gRoute);
+    let acc=0;for(let i=1;i<l.line.length;i++){acc+=ft(l.line[i-1],l.line[i]);if(acc>500){acc=0;const b=bear(l.line[i-1],l.line[i]);
+      LL.marker(l.line[i],{interactive:false,keyboard:false,icon:LL.divIcon({className:'ar',html:`<svg viewBox="0 0 20 20" style="transform:translate(-50%,-50%) rotate(${b}deg)"><path d="M10 2l7 14-7-4-7 4z" fill="#444"/></svg>`,iconSize:[0,0]})}).addTo(gRoute)}}
+    LL.circleMarker(l.park,{radius:8,color:'#111',weight:3,fillColor:'#ffd400',fillOpacity:1,renderer:ren}).bindTooltip('Car '+l.id).addTo(gRoute)});
+  D.st.forEach((s,si)=>{if(!inView(si))return;const dn=stDone(si);
+    LL.polyline(s.line,{color:dn?'#30d158':'#d7261e',weight:dn?5:8,opacity:dn?.85:.95,lineCap:'round',renderer:ren}).addTo(dn?gDone:gRed);
+    if(!dn)s.pts.forEach((p,pi)=>{if(!ptDone(si,pi))LL.circleMarker(p,{radius:3,color:'#fff',weight:1,fillColor:'#7a0000',fillOpacity:1,renderer:ren}).addTo(gPts)})});
+  summary();showNear()}
+function summary(){let n=0,f=0;D.st.forEach((s,si)=>{if(!inView(si))return;let left=0;s.pts.forEach((_,pi)=>{if(!ptDone(si,pi))left++});n+=left;
+  if(left){for(let i=1;i<s.line.length;i++)f+=ft(s.line[i-1],s.line[i])}});
+  $('sum').innerHTML=`<b>${n} points</b> left · ${(f/5280).toFixed(1)} mi of red`}
+function nearestRed(q){let best=null,bd=1e18;D.st.forEach((s,si)=>{if(!inView(si)||stDone(si))return;
+  for(const p of s.line){const d=ft(q,p);if(d<bd){bd=d;best={si,p,d}}}});return best}
+function showNear(){if(!D)return;if(!me){$('ntx').innerHTML='Waiting for GPS…';return}const n=nearestRed(me);
+  if(!n){$('ntx').innerHTML='All red done here 🎉<small>Pick another area at the top, or All.</small>';$('narr').style.visibility='hidden';return}
+  $('narr').style.visibility='';const s=D.st[n.si];const b=bear(me,n.p);$('narr').style.transform=`rotate(${b-mapRot}deg)`;
+  const side=s.side==='R'?'right':'left';
+  $('ntx').innerHTML=n.d<60?`You're on a red stretch<small>${esc(s.st||'this street')} · keep the camera on the ${side} side as you follow the arrows</small>`:`Nearest red: ${fmt(n.d)}<small>${esc(s.st||'')} · film the ${side}-hand side going with the arrows</small>`}
+// live coverage: a fix within 45 ft of a point and close to the red line (the right sidewalk)
+function cover(q,acc){if(acc>25)return;let ch=false;
+  D.st.forEach((s,si)=>{if(ft(q,s.line[0])>3000)return;let near=false;for(const p of s.pts)if(ft(q,p)<45){near=true;break}if(!near)return;
+    if(lineD(q,s.line)>35)return;s.pts.forEach((p,pi)=>{if(!ptDone(si,pi)&&ft(q,p)<45){DONE[si+'_'+pi]=1;ch=true}})});
+  if(ch){try{localStorage.setItem('sp_done20',JSON.stringify(DONE))}catch(e){};drawAll()}}
+
+// ---- recording and sync (track chunks, encrypted, to the private repo)
+let recOn=true;try{recOn=localStorage.getItem('sp_rec')!=='0'}catch(e){}
+let SID=new Date().toISOString().replace(/[:.]/g,'-'),buf=[],chunk=0,nPts=0,lastQ=null,lastRec=0;var syncMsg='';
+function showRec(){$('rec').textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');$('rec').classList.toggle('paused',!recOn)}
+$('rec').onclick=()=>{recOn=!recOn;try{localStorage.setItem('sp_rec',recOn?'1':'0')}catch(e){};flush(true);showRec()};
+function flush(force){if(!buf.length||(!force&&buf.length<60))return;const pts=buf.splice(0);
+  try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({loop:cur>=0?D.loops[cur].id:'all',pts}))}catch(e){}chunk++}
+setInterval(()=>flush(false),15000);
+let AKEY=null,syncing=false;const GHAPI='https://api.github.com/repos/gentecsol1/sp-ride/contents/tracks/';
+const ghTok=()=>{try{return localStorage.getItem('sp_gh')||''}catch(e){return ''}};
 function b64(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode(...u8.subarray(i,i+0x8000));return btoa(s)}
 async function syncNow(){const tok=ghTok();if(!tok||!AKEY||syncing||!navigator.onLine)return;syncing=true;
-  let done={};try{done=JSON.parse(localStorage.getItem('sp_synced')||'{}')}catch(e){}
-  let n=0,err='';
+  let done={};try{done=JSON.parse(localStorage.getItem('sp_synced')||'{}')}catch(e){}let err='';
   try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_')&&!done[k])ks.push(k)}
-    for(const k of ks){const raw=localStorage.getItem(k);const iv=crypto.getRandomValues(new Uint8Array(12));
-      const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},AKEY,new TextEncoder().encode(raw)));
-      const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);
-      const name=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('')+'.bin';
+    for(const k of ks){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},AKEY,new TextEncoder().encode(localStorage.getItem(k))));
+      const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);const name=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('')+'.bin';
       const r=await fetch(GHAPI+name,{method:'PUT',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},body:JSON.stringify({message:'update',content:b64(all)})});
-      if(r.ok||r.status===422){done[k]=1;n++}else{err=r.status===401||r.status===403?'token rejected':'upload failed ('+r.status+')';break}}
-  }catch(e){err='offline, will retry'}
-  try{localStorage.setItem('sp_synced',JSON.stringify(done))}catch(e){}
-  syncing=false;syncMsg=err?'☁ '+err:'☁ synced';showRec();if($('sym'))$('sym').textContent=err?('Problem: '+err):(n?`Uploaded ${n} new part(s).`:'Everything is synced.');}
+      if(r.ok||r.status===422)done[k]=1;else{err=r.status===401||r.status===403?'token rejected':'upload failed';break}}}catch(e){err='offline'}
+  try{localStorage.setItem('sp_synced',JSON.stringify(done))}catch(e){}syncing=false;syncMsg=err?'☁ '+err:'☁ synced';showRec()}
 setInterval(()=>{flush(true);syncNow()},120000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)syncNow()});
-$('nmSy').onclick=()=>{$('tp').hidden=true;$('syt').value='';const t=ghTok();$('syt').placeholder=t?'Token saved ✓ (paste only to replace)':'github_pat_…';$('sym').textContent=t?'Auto-sync is on. Your token is saved on this phone; no need to paste it again.':'Auto-sync is off.';$('sy').hidden=false};
-$('syx').onclick=()=>{$('syt').blur();$('syt').value='';$('sy').hidden=true};
-$('sys').onclick=()=>{const v=$('syt').value.trim();if(v){try{localStorage.setItem('sp_gh',v)}catch(e){}};$('syt').blur();$('syt').value='';flush(true);$('sym').textContent='Syncing…';syncNow()};
-$('syo').onclick=()=>{try{localStorage.removeItem('sp_gh')}catch(e){};syncMsg='';showRec();$('sym').textContent='Auto-sync is off.'};
-let wid=null;
-function startGPS(){if(!navigator.geolocation){onErr({code:0});return}
-  if(wid!==null)navigator.geolocation.clearWatch(wid);
-  $('status').textContent='GPS: starting…';
-  wid=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000});}
-function onErr(e){const c=e&&e.code;const st=$('status');
-  if(c===1){st.innerHTML='Location blocked · <b>tap to retry</b>';$('then').textContent='Turn on location: Settings → Privacy & Security → Location Services → Safari Websites → While Using, Precise on.'}
-  else if(c===2||c===3){st.innerHTML='No GPS fix yet. <b>Tap to retry</b>';setTimeout(startGPS,5000)}
-  else st.textContent='This browser has no GPS: tap Next at each turn';}
-$('status').onclick=startGPS;
-let AKEY=null;
-async function getLoops(){
-  let k=(location.hash.match(/k=([\w-]+)/)||[])[1];
-  try{if(k)localStorage.setItem('sp_key',k);else k=localStorage.getItem('sp_key')}catch(e){}
-  if(!k)throw new Error('nokey');
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flush(true);syncNow()}});
+
+// ---- menu (kept small)
+let showTr=false;let trLayer=null;
+function myTracks(){const P=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'))P.push(JSON.parse(localStorage.getItem(k)).pts)}}catch(e){}return P.map(p=>p.map(x=>[x[0],x[1]]))}
+function panel(){const t=ghTok();$('pn').innerHTML=`<b style="font-size:20px">Menu</b> <small style="color:#777">v20 line map</small>
+  <button id="pTr">${showTr?'Hide':'Show'} my recorded tracks</button>
+  <button id="pSy">Sync now</button>
+  <p style="margin:10px 2px 4px">Auto-sync token ${t?'saved ✓ (paste only to replace)':'not set'}:</p><input id="pTk" type="password" autocomplete="off" placeholder="${t?'Token saved ✓':'github_pat_…'}">
+  <button id="pSv">Save token</button>${t?'<button id="pOff">Turn off auto-sync</button>':''}
+  <button id="pX" class="dark">Close</button>`;$('pn').hidden=false;
+  $('pX').onclick=()=>{$('pTk').value='';$('pn').hidden=true};
+  $('pTr').onclick=()=>{showTr=!showTr;if(trLayer){map.removeLayer(trLayer);trLayer=null}if(showTr)trLayer=LL.polyline(myTracks(),{color:'#bf5af2',weight:3,opacity:.8,renderer:ren}).addTo(map);panel()};
+  $('pSy').onclick=()=>{flush(true);syncNow()};
+  $('pSv').onclick=()=>{const v=$('pTk').value.trim();if(v)try{localStorage.setItem('sp_gh',v)}catch(e){};$('pTk').value='';$('pTk').blur();syncNow();panel()};
+  if($('pOff'))$('pOff').onclick=()=>{try{localStorage.removeItem('sp_gh')}catch(e){};syncMsg='';showRec();panel()}}
+$('menu').onclick=panel;
+
+// ---- GPS
+function onPos(p){const q=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy,t=Date.now();
+  gpsCourse=(p.coords.speed>1.5&&p.coords.heading!=null&&!isNaN(p.coords.heading))?p.coords.heading:null;
+  if(lastQ&&ft(lastQ,q)>8)heading=bear(lastQ,q);
+  if(!lastQ||ft(lastQ,q)>8||t-lastRec>5000){lastRec=t;if(recOn){buf.push([+q[0].toFixed(5),+q[1].toFixed(5),Math.round(acc),t,cur>=0?D.loops[cur].id:'all',0]);nPts++;if(trail)trail.addLatLng(q)}showRec()}
+  lastQ=q;me=q;
+  if(!meDot)meDot=LL.marker(q,{interactive:false,zIndexOffset:1000,icon:LL.divIcon({className:'puck',html:'<svg viewBox="0 0 40 40"><path d="M20 2l9 16H11z" fill="#0a84ff" opacity=".55"/><circle cx="20" cy="20" r="9" fill="#0a84ff" stroke="#fff" stroke-width="4"/></svg>',iconSize:[40,40],iconAnchor:[20,20]})}).addTo(gMe);else meDot.setLatLng(q);
+  if(!trail)trail=LL.polyline([q],{color:'#1a73e8',weight:3,opacity:.6,renderer:ren}).addTo(gMe);
+  setPuck();if(D)cover(q,acc);showNear();
+  $('gps').textContent=`GPS ±${Math.round(acc*3.28)} ft`;
+  if(follow){if(map.getZoom()<17)map.setView(q,18,{animate:false});else map.panTo(q,{animate:false})}}
+let wid=null;function startGPS(){if(!navigator.geolocation){$('gps').textContent='No GPS';return}if(wid!==null)navigator.geolocation.clearWatch(wid);
+  wid=navigator.geolocation.watchPosition(onPos,e=>{$('gps').innerHTML=e.code===1?'Location blocked · <b>tap</b>':'No GPS fix · <b>tap</b>';if(e.code!==1)setTimeout(startGPS,5000)},{enableHighAccuracy:true,maximumAge:1000})}
+$('gps').onclick=startGPS;
+$('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');if(me)map.setView(me,Math.max(map.getZoom(),17))};
+$('loop').onchange=e=>{cur=+e.target.value;try{localStorage.setItem('sp_area',cur)}catch(x){};drawAll();fit()};
+function fit(){const b=LL.latLngBounds([]);D.st.forEach((s,si)=>{if(inView(si))s.line.forEach(p=>b.extend(p))});if(b.isValid()){follow=false;$('ctr').classList.add('on');map.fitBounds(b,{padding:[30,30]})}}
+async function getData(){let k=(location.hash.match(/k=([\w-]+)/)||[])[1];
+  try{if(k)localStorage.setItem('sp_key',k);else k=localStorage.getItem('sp_key')}catch(e){}if(!k)throw new Error('nokey');
   const raw=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4)),c=>c.charCodeAt(0));
-  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt','encrypt']);AKEY=key;
-  const buf=new Uint8Array(await (await fetch('loops.enc',{cache:'no-store'})).arrayBuffer());
-  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
-  return JSON.parse(new TextDecoder().decode(pt));
-}
-getLoops().then(o=>{MBX=o.mbx;initBase();const d=o.loops;LOOPS=d;
-  $('loop').innerHTML=d.map((l,k)=>`<option value="${k}">${l.id}</option>`).join('');
-  load(0);map.setZoom(17);
-  startGPS();
-  if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});
-}).catch(e=>{$('street').textContent=e.message==='nokey'?'Open this page from your private link.':'Could not load the loops. Reload to try again.'});
+  AKEY=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt','encrypt']);
+  const b=new Uint8Array(await (await fetch('loops.enc',{cache:'no-store'})).arrayBuffer());
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},AKEY,b.slice(12))))}
+getData().then(o=>{MBX=o.mbx;initBase();D={loops:o.loops,st:o.st};
+  if(o.ver!==localStorage.getItem('sp_ver20')){DONE={};try{localStorage.setItem('sp_done20','{}');localStorage.setItem('sp_ver20',o.ver)}catch(e){}}
+  $('loop').innerHTML='<option value="-1">All</option>'+D.loops.map((l,k)=>`<option value="${k}">${esc(l.id)}</option>`).join('');
+  try{const a=localStorage.getItem('sp_area');if(a!==null&&+a<D.loops.length)cur=+a}catch(e){}$('loop').value=cur;
+  drawAll();map.setView(D.loops[0].park,15);startGPS();showRec();syncNow();if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})
+}).catch(e=>{$('sum').textContent=e.message==='nokey'?'Open this page from your private link.':'Could not load. Reload to try again.'});
+setTimeout(()=>map.invalidateSize(),50);
 }
 </script>
 </body>
