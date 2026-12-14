@@ -39,6 +39,10 @@ html,body{margin:0;height:100dvh;overflow:hidden;font-family:system-ui,-apple-sy
 #pn input{width:100%;font:16px system-ui;padding:10px;border:2px solid #111;border-radius:10px}
 .puck svg{width:40px;height:40px;transition:transform .3s}
 .ar svg{position:absolute;width:16px;height:16px}
+#dir{top:calc(env(safe-area-inset-top) + 6px);left:8px;right:8px;padding:12px 14px;background:#1f5132;color:#fff;display:flex;gap:12px;align-items:center}
+#dir .d{font:800 30px system-ui;line-height:1}#dir .i{font:700 20px system-ui;line-height:1.15;margin-top:3px}#dir .s{font:500 14px system-ui;opacity:.85;margin-top:4px}
+#dir svg{width:46px;height:46px;flex:none}#dir.film{background:#b3261e}
+#go{flex:none;font:800 18px system-ui;padding:10px 16px;border-radius:14px;border:0;background:#0a84ff;color:#fff;min-height:48px}#go.stop{background:#555}
 </style>
 </head>
 <body>
@@ -48,8 +52,8 @@ html,body{margin:0;height:100dvh;overflow:hidden;font-family:system-ui,-apple-sy
 <div id="gps">GPS: starting…</div><div id="rec">● REC</div>
 <button id="cmp" class="btn" aria-label="North up or heading up"><svg viewBox="0 0 40 40"><path d="M20 4l7 16H13z" fill="#e5332a"/><path d="M20 36l-7-16h14z" fill="#8e8e93"/></svg></button>
 <button id="bm" class="btn">Sat</button><button id="ctr" class="btn">◎ Recenter</button><button id="menu" class="btn" aria-label="Menu">☰</button>
-<div id="near" class="card"><svg viewBox="0 0 40 40" id="narr"><path d="M20 3l11 30-11-7-11 7z" fill="#d7261e"/></svg><div id="ntx">Waiting for GPS…</div></div>
-<div id="pn" hidden></div>
+<div id="near" class="card"><svg viewBox="0 0 40 40" id="narr"><path d="M20 3l11 30-11-7-11 7z" fill="#d7261e"/></svg><div id="ntx" style="flex:1">Waiting for GPS…</div><button id="go">Go</button></div>
+<div id="pn" hidden></div><div id="dir" class="card" hidden><svg id="darr" viewBox="0 0 100 100"></svg><div style="flex:1"><div class="d" id="dd"></div><div class="i" id="di"></div><div class="s" id="ds"></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
@@ -140,7 +144,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){flush(true
 // ---- menu (kept small)
 let showTr=false;let trLayer=null;
 function myTracks(){const P=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'))P.push(JSON.parse(localStorage.getItem(k)).pts)}}catch(e){}return P.map(p=>p.map(x=>[x[0],x[1]]))}
-function panel(){const t=ghTok();$('pn').innerHTML=`<b style="font-size:20px">Menu</b> <small style="color:#777">v20 line map</small>
+function panel(){const t=ghTok();$('pn').innerHTML=`<b style="font-size:20px">Menu</b> <small style="color:#777">v21 line map + Go</small>
   <button id="pTr">${showTr?'Hide':'Show'} my recorded tracks</button>
   <button id="pSy">Sync now</button>
   <p style="margin:10px 2px 4px">Auto-sync token ${t?'saved ✓ (paste only to replace)':'not set'}:</p><input id="pTk" type="password" autocomplete="off" placeholder="${t?'Token saved ✓':'github_pat_…'}">
@@ -153,6 +157,45 @@ function panel(){const t=ghTok();$('pn').innerHTML=`<b style="font-size:20px">Me
   if($('pOff'))$('pOff').onclick=()=>{try{localStorage.removeItem('sp_gh')}catch(e){};syncMsg='';showRec();panel()}}
 $('menu').onclick=panel;
 
+
+// ---- v21: walking directions (Mapbox, uses sidewalks and crosswalks where mapped) to the next red stretch
+const AR={straight:'M50 88V14M28 36l22-24 22 24',left:'M62 90V50q0-14-14-14H16M34 18L14 36l20 18',right:'M38 90V50q0-14 14-14h32M66 18l20 18-20 18',
+ 'slight left':'M60 90V56L30 24M28 46V22h24','slight right':'M40 90V56l30-32M72 46V22H48','sharp left':'M62 90V50q0-14-14-14H16M34 18L14 36l20 18','sharp right':'M38 90V50q0-14 14-14h32M66 18l20 18-20 18',uturn:'M66 90V40q0-22-20-22T26 40v26M10 52l16 18 16-18',flag:'M30 90V12M30 14h44l-10 14 10 14H30'};
+let nav=false,tgt=null,R=null,rLine=null,rCase=null,offT=0,lastFetch=0,fetching=false;
+function pickTarget(){let best=null,bd=1e18;D.st.forEach((s,si)=>{if(!inView(si)||stDone(si))return;const d=ft(me,s.line[0]);if(d<bd){bd=d;best=si}});return best}
+async function fetchRoute(){if(!me||tgt==null||fetching)return;fetching=true;lastFetch=Date.now();const t=D.st[tgt].line[0];
+  try{const u=`https://api.mapbox.com/directions/v5/mapbox/walking/${me[1]},${me[0]};${t[1]},${t[0]}?steps=true&geometries=geojson&overview=full&access_token=${MBX}`;
+    const j=await (await fetch(u)).json();const r=j.routes&&j.routes[0];if(!r)throw 0;
+    const steps=r.legs[0].steps.map(st=>({ins:st.maneuver.instruction,type:st.maneuver.type,mod:st.maneuver.modifier||'straight',at:[st.maneuver.location[1],st.maneuver.location[0]],name:st.name}));
+    R={line:r.geometry.coordinates.map(c=>[c[1],c[0]]),steps};
+    if(!rLine){rCase=LL.polyline([],{color:'#fff',weight:12,renderer:ren}).addTo(gMe);rLine=LL.polyline([],{color:'#0a84ff',weight:8,renderer:ren}).addTo(gMe)}
+    rCase.setLatLngs(R.line);rLine.setLatLngs(R.line);offT=0}
+  catch(e){$('ds').textContent='No signal for directions, follow the map. Retrying…';R=null}
+  fetching=false;showDir()}
+function arrow(k){$('darr').innerHTML=`<path d="${AR[k]||AR.straight}" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`}
+function showDir(){if(!nav)return;$('dir').hidden=false;$('top').style.visibility='hidden';
+  if(tgt==null){$('dir').className='card';arrow('flag');$('dd').textContent='All red done here';$('di').textContent='Pick another area, or All';$('ds').textContent='';return}
+  const s=D.st[tgt],side=s.side==='R'?'RIGHT':'LEFT';
+  const onIt=me&&lineD(me,s.line)<60;
+  if(onIt){$('dir').className='card film';arrow('straight');let end=0;for(let i=1;i<s.line.length;i++)end+=ft(s.line[i-1],s.line[i]);
+    $('dd').textContent='Film '+side+' side';$('di').textContent=(s.st||'this street')+' · ride the red to its end';$('ds').textContent='Turns green when done, then the next one starts';return}
+  $('dir').className='card';
+  if(!R){arrow('straight');$('dd').textContent=me?fmt(ft(me,s.line[0])):'';$('di').textContent='Getting directions…';$('ds').textContent='Then film the '+side.toLowerCase()+' side of '+(s.st||'the street');return}
+  // where am I on the route
+  let bi=0,bd=1e18;for(let i=0;i<R.line.length;i++){const d=ft(me,R.line[i]);if(d<bd){bd=d;bi=i}}
+  if(bd>150){if(!offT)offT=Date.now();if(Date.now()-offT>8000&&Date.now()-lastFetch>10000)fetchRoute()}else offT=0;
+  // next maneuver ahead of me
+  let nx=null,nd=0;for(const st of R.steps.slice(1)){let k=0,kd=1e18;for(let i=0;i<R.line.length;i++){const d=ft(st.at,R.line[i]);if(d<kd){kd=d;k=i}}
+    if(k>bi){nx=st;for(let i=bi+1;i<=k;i++)nd+=ft(R.line[i-1],R.line[i]);nd+=bd;break}}
+  if(!nx||nx.type==='arrive'){arrow('flag');$('dd').textContent=fmt(ft(me,s.line[0]));$('di').textContent='Red stretch ahead on '+(s.st||'the street');}
+  else{arrow(nx.type==='turn'||nx.type==='end of road'||nx.type==='fork'?nx.mod:(nx.mod==='uturn'?'uturn':nx.mod));$('dd').textContent=fmt(nd);$('di').textContent=nx.ins.replace(/^Walk /,'Ride ');}
+  $('ds').textContent='Then film the '+side.toLowerCase()+' side of '+(s.st||'the street')}
+function navTick(){if(!nav||!D)return;
+  if(tgt==null||stDone(tgt)){const n=pickTarget();if(n!==tgt){tgt=n;R=null;if(rLine){rLine.setLatLngs([]);rCase.setLatLngs([])}if(tgt!=null)fetchRoute()}}
+  showDir()}
+$('go').onclick=()=>{nav=!nav;$('go').textContent=nav?'Stop':'Go';$('go').classList.toggle('stop',nav);
+  if(nav){if(!me){nav=false;$('go').textContent='Go';$('ntx').textContent='Waiting for GPS…';return}follow=true;$('ctr').classList.remove('on');tgt=null;navTick()}
+  else{$('dir').hidden=true;$('top').style.visibility='';R=null;tgt=null;if(rLine){rLine.setLatLngs([]);rCase.setLatLngs([])}}};
 // ---- GPS
 function onPos(p){const q=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy,t=Date.now();
   gpsCourse=(p.coords.speed>1.5&&p.coords.heading!=null&&!isNaN(p.coords.heading))?p.coords.heading:null;
@@ -161,7 +204,7 @@ function onPos(p){const q=[p.coords.latitude,p.coords.longitude],acc=p.coords.ac
   lastQ=q;me=q;
   if(!meDot)meDot=LL.marker(q,{interactive:false,zIndexOffset:1000,icon:LL.divIcon({className:'puck',html:'<svg viewBox="0 0 40 40"><path d="M20 2l9 16H11z" fill="#0a84ff" opacity=".55"/><circle cx="20" cy="20" r="9" fill="#0a84ff" stroke="#fff" stroke-width="4"/></svg>',iconSize:[40,40],iconAnchor:[20,20]})}).addTo(gMe);else meDot.setLatLng(q);
   if(!trail)trail=LL.polyline([q],{color:'#1a73e8',weight:3,opacity:.6,renderer:ren}).addTo(gMe);
-  setPuck();if(D)cover(q,acc);showNear();
+  setPuck();if(D)cover(q,acc);showNear();navTick();
   $('gps').textContent=`GPS ±${Math.round(acc*3.28)} ft`;
   if(follow){if(map.getZoom()<17)map.setView(q,18,{animate:false});else map.panTo(q,{animate:false})}}
 let wid=null;function startGPS(){if(!navigator.geolocation){$('gps').textContent='No GPS';return}if(wid!==null)navigator.geolocation.clearWatch(wid);
