@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Santa Paula ride cues</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ride cues">
+<meta name="theme-color" content="#ffffff">
+<meta name="claude:search" content="A handlebar ride-cue screen for filming Santa Paula sidewalks by scooter: pick a park-and-ride loop and a big banner shows the next turn, the distance to it and which sidewalk, left or right, to ride and film, following the planned line with phone GPS or Next and Back taps.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--ink:#111;--bg:#fff;--mute:#555;--film:#d7261e;--ride:#6b6b6b;--ok:#0b7a4b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body{display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
+#cue{padding:6px 10px 6px;border-bottom:3px solid var(--ink);background:var(--bg)}
+.row{display:flex;align-items:center;gap:14px}
+#arrow{width:52px;height:52px;flex:none}
+#dist{font-size:30px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#street{font-size:22px;font-weight:800;line-height:1.1;margin-top:2px}
+#side{margin-top:6px;font-size:21px;font-weight:900;padding:6px 8px;border-radius:10px;text-align:center;letter-spacing:.02em}
+#side.film{background:var(--film);color:#fff}
+#side.ride{background:#e6e6e6;color:#333}
+#cross{margin-top:6px;font-size:19px;font-weight:900;padding:4px 8px;border-radius:10px;background:#ffd400;color:#111;text-align:center;border:3px solid #111}
+#then{margin-top:4px;font-size:14px;color:var(--mute)}
+#map{min-height:0}
+#bar{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;padding:6px;border-top:1px solid #ccc;background:#f5f5f5}
+#bar button,#bar select{font:inherit;font-size:18px;font-weight:700;min-height:48px;border-radius:10px;border:2px solid var(--ink);background:#fff;color:var(--ink)}
+#bar select{padding:0 8px}
+#bar .next{background:var(--ink);color:#fff}
+#status{position:absolute;right:8px;top:8px;z-index:500;font-size:13px;background:rgba(255,255,255,.9);padding:4px 8px;border-radius:6px}
+#wrap{position:relative;min-height:0}
+#rec{position:absolute;left:8px;top:8px;z-index:500;font-size:13px;font-weight:700;background:rgba(255,255,255,.9);color:#c00;padding:4px 8px;border-radius:6px}
+#cue.off{background:#fff3b0}
+#wrap #map{position:absolute;inset:0}
+#ctr,#save{position:absolute;z-index:600;right:10px;font:700 16px system-ui;padding:10px 14px;border-radius:24px;border:2px solid #111;background:#fff;color:#111}
+#ctr{bottom:24px}#bm{position:absolute;z-index:600;left:10px;bottom:24px;font:700 16px system-ui;padding:10px 14px;border-radius:24px;border:2px solid #111;background:#fff;color:#111}#ctr.on{background:#1a73e8;color:#fff;border-color:#1a73e8}#save{bottom:80px;font-size:14px;padding:8px 12px}
+.leaflet-container{background:#f2f0ec}
+</style>
+</head>
+<body>
+<section id="cue" aria-live="polite">
+  <div class="row"><svg id="arrow" viewBox="0 0 100 100" aria-hidden="true"></svg>
+    <div><div id="dist">–</div><div id="street">Loading…</div></div></div>
+  <div id="cross" hidden></div>
+  <div id="side" class="ride">–</div>
+  <div id="then"></div>
+</section>
+<div id="wrap"><div id="map" role="region" aria-label="Loop map"></div><div id="status">GPS: starting…</div><div id="rec">● REC 0 pts</div><button id="ctr" aria-label="Recenter">◎ Recenter</button><button id="bm" aria-label="Switch map or satellite">Sat</button><button id="save" aria-label="Save track">Save track</button></div>
+<nav id="bar">
+  <select id="loop" aria-label="Loop"></select>
+  <button id="back" aria-label="Previous step">◀ Back</button>
+  <button id="next" class="next" aria-label="Next step">Next ▶</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const AR={
+ start:'M50 88V20M30 40l20-22 20 22',
+ straight:'M50 88V14M28 36l22-24 22 24',
+ left:'M62 90V50q0-14-14-14H16M34 18L14 36l20 18',
+ right:'M38 90V50q0-14 14-14h32M66 18l20 18-20 18',
+ kleft:'M60 90V56L30 24M28 46V22h24',
+ kright:'M40 90V56l30-32M72 46V22H48',
+ uturn:'M66 90V40q0-22-20-22T26 40v26M10 52l16 18 16-18'};
+let LOOPS=[],L=null,step=0,idx=0,me=null,meDot=null,line=null,auto=true,cum=[];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const map=window.L.map('map',{zoomControl:false,attributionControl:true,preferCanvas:true});
+let MBX='';
+const mbx=st=>window.L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/'+st+'/tiles/512/{z}/{x}/{y}@2x?access_token='+MBX,{tileSize:512,zoomOffset:-1,maxZoom:21,attribution:'© Mapbox © OpenStreetMap'});
+let BASES=null,bi=0;
+function initBase(){BASES=[['Map',mbx('streets-v12')],['Sat',mbx('satellite-streets-v12')]];BASES[0][1].addTo(map);BASES[0][1].bringToBack();try{if(localStorage.getItem('sp_base')==='1')swapBase()}catch(e){}}
+function swapBase(){map.removeLayer(BASES[bi][1]);bi=(bi+1)%BASES.length;BASES[bi][1].addTo(map);BASES[bi][1].bringToBack();$('bm').textContent=BASES[(bi+1)%BASES.length][0];try{localStorage.setItem('sp_base',bi)}catch(e){}}
+let follow=true;map.on('dragstart',()=>{follow=false;$('ctr').classList.add('on')});
+const ren=window.L.canvas({padding:.3});
+let layer=window.L.layerGroup().addTo(map);
+const fmt=ft=>ft<1000?`${Math.max(0,Math.round(ft/10)*10)} ft`:`${(ft/5280).toFixed(2)} mi`;
+const DEG=Math.PI/180;
+function ftDist(a,b){const x=(b[1]-a[1])*Math.cos((a[0]+b[0])/2*DEG)*364320,y=(b[0]-a[0])*364320;return Math.hypot(x,y)}
+function words(s){
+  const t={start:'Start',straight:'Straight',left:'LEFT',right:'RIGHT',kleft:'Keep left',kright:'Keep right',uturn:'U-turn'}[s.a];
+  return `${t} on ${s.st}`;
+}
+function sideText(s){return s.film?(s.side==='LEFT'?'◀ RIDE LEFT SIDEWALK':'RIDE RIGHT SIDEWALK ▶')+(s.u?' · U-turn at end':''):'Just ride, no filming'}
+function nextText(n){return (n.cross&&n.cross.length?'cross '+n.cross.join(', then ')+', then ':'')+sideText(n)}
+function draw(){
+  const s=L.steps[step],n=L.steps[step+1];
+  // banner shows the NEXT manoeuvre while riding the current step
+  const show=n||s;
+  $('arrow').innerHTML=`<path d="${AR[n?n.a:'straight']}" fill="none" stroke="#111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let d=n?(cum[n.i]-cum[Math.min(idx,n.i)]):0;
+  if(!n){$('dist').textContent='Last step';$('street').textContent='Then back to the car';}
+  else{$('dist').textContent=fmt(d);$('street').textContent=words(n);}
+  const cx=$('cross');
+  if(n&&n.cross&&n.cross.length){cx.hidden=false;cx.textContent='⇄ CROSS '+n.cross.join(', then ')+' first';}
+  else cx.hidden=true;
+  const side=$('side'); side.className=s.film?'film':'ride'; side.textContent='Now: '+sideText(s);
+  $('then').innerHTML=n?`After the turn: ${esc(nextText(n))} · step ${step+2} of ${L.steps.length}`:`Step ${step+1} of ${L.steps.length}`;
+  hl.setLatLngs(L.line.slice(s.i,(n?n.i:L.line.length-1)+1));
+}
+let hl;
+function load(k){
+  L=LOOPS[k];step=0;idx=0;layer.clearLayers();
+  cum=[0];for(let i=1;i<L.line.length;i++)cum.push(cum[i-1]+ftDist(L.line[i-1],L.line[i]));
+    L.steps.forEach((s,j)=>{const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;
+    window.L.polyline(L.line.slice(s.i,e+1),{color:s.film?'#d7261e':'#6b6b6b',weight:s.film?6:3,opacity:.85,renderer:ren}).addTo(layer)});
+  hl=window.L.polyline([],{color:'#111',weight:11,opacity:.35,renderer:ren}).addTo(layer);
+  window.L.circleMarker(L.park,{radius:9,color:'#111',weight:3,fillColor:'#ffd400',fillOpacity:1,renderer:ren}).bindTooltip('Car').addTo(layer);
+  meDot=null;trail=null;map.fitBounds(window.L.polyline(L.line).getBounds(),{padding:[20,20]});
+  draw();
+}
+function setStep(k){step=Math.max(0,Math.min(L.steps.length-1,k));idx=L.steps[step].i;draw();
+  if(!me)map.panTo(L.steps[step].at);}
+$('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');map.setView(me||L.steps[step].at,Math.max(map.getZoom(),17))};
+$('save').onclick=()=>{flush(true);const all=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_')){const o=JSON.parse(localStorage.getItem(k));all.push(...o.pts)}}}catch(e){}
+ all.sort((a,b)=>a[3]-b[3]);const g='<?xml version="1.0"?><gpx version="1.1" creator="ride"><trk><name>Ride '+SID+'</name><trkseg>'+all.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"><time>${new Date(p[3]).toISOString()}</time><desc>${p[4]} step ${p[5]} acc ${p[2]}m</desc></trkpt>`).join('')+'</trkseg></trk></gpx>';
+ const f=new File([g],'santa-paula-ride-'+SID.slice(0,10)+'.gpx',{type:'application/gpx+xml'});
+ if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}};
+$('bm').onclick=()=>{if(BASES)swapBase()};
+$('next').onclick=()=>setStep(step+1);
+$('back').onclick=()=>setStep(step-1);
+$('loop').onchange=e=>load(+e.target.value);
+let offSince=0,lastQ=null,heading=null;
+const SID=new Date().toISOString().replace(/[:.]/g,'-');
+let buf=[],chunk=0,saved=0,db=null,lastRec=0;
+(async()=>{try{if(window.claude&&claude.use){db=await claude.use('db')}}catch(e){db=null}})();
+function bear(a,b){const y=(b[1]-a[1])*Math.cos(a[0]*DEG),x=b[0]-a[0];return (Math.atan2(y,x)/DEG+360)%360}
+async function flush(force){
+  if(!buf.length||(!force&&buf.length<60))return;
+  const pts=buf.splice(0);
+  try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({loop:L&&L.id,pts}))}catch(e){}
+  if(db){try{await db.doc('tracks/'+SID+'_'+String(chunk).padStart(4,'0')).set({session:SID,chunk,loop:L&&L.id,pts:JSON.stringify(pts),saved:Date.now()});saved+=pts.length}catch(e){}}
+  chunk++;
+}
+setInterval(()=>flush(false),15000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush(true)});
+function onPos(p){
+  const q=[p.coords.latitude,p.coords.longitude];
+  const t=Date.now();
+  if(lastQ&&ftDist(lastQ,q)>8)heading=bear(lastQ,q);
+  if(!lastQ||ftDist(lastQ,q)>8||t-lastRec>5000){lastRec=t;
+    buf.push([+q[0].toFixed(6),+q[1].toFixed(6),Math.round(p.coords.accuracy),t,L?L.id:'',step]);
+    $('rec').textContent=`● REC ${saved+buf.length} pts${db?'':' (saved on phone)'}`;}
+  lastQ=q;me=q;
+  if(!meDot)meDot=window.L.circleMarker(q,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1,renderer:ren}).addTo(layer);else meDot.setLatLng(q);
+  if(!trail)trail=window.L.polyline([],{color:'#1a73e8',weight:3,opacity:.7,renderer:ren}).addTo(layer);
+  trail.addLatLng(q);
+  // snap: normally a window ahead; when off route for a while, search everything ahead
+  const wide=offSince&&t-offSince>8000;
+  let best=-1,bd=1e9;const lo=Math.max(0,idx-15),hi=wide?L.line.length-1:Math.min(L.line.length-1,idx+250);
+  for(let i=lo;i<=hi;i++){const d=ftDist(q,L.line[i]);if(d<bd){bd=d;best=i}}
+  const on=bd<120;
+  if(on){offSince=0;idx=best;let k=step;while(L.steps[k+1]&&L.steps[k+1].i<=idx)k++;step=k;draw();$('cue').classList.remove('off');}
+  else{if(!offSince)offSince=t;offRoute(q,best,bd);}
+  $('status').textContent=`GPS ±${Math.round(p.coords.accuracy*3.28)} ft · ${on?'on route':'off route '+Math.round(bd)+' ft'}`;
+  if(follow)map.panTo(q,{animate:false});
+}
+let trail=null;
+function offRoute(q,best,bd){
+  $('cue').classList.add('off');
+  const tgt=L.line[best];const b=bear(q,tgt);
+  let rel=heading==null?null:((b-heading+540)%360)-180;
+  const a=rel==null?'straight':Math.abs(rel)<30?'straight':Math.abs(rel)>150?'uturn':rel>0?'right':'left';
+  $('arrow').innerHTML=`<path d="${AR[a]}" fill="none" stroke="#111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`;
+  $('dist').textContent=fmt(bd);
+  let k=0;while(L.steps[k+1]&&L.steps[k+1].i<=best)k++;
+  $('street').textContent='OFF ROUTE: back to '+L.steps[k].st;
+  $('cross').hidden=true;
+  const sd=$('side');sd.className='ride';sd.textContent='Head back to the route line, then: '+(L.steps[k].film?(L.steps[k].side==='LEFT'?'◀ LEFT SIDEWALK':'RIGHT SIDEWALK ▶'):'just ride');
+  $('then').textContent='Your path is being recorded.';
+}
+function onErr(e){$('status').textContent='GPS unavailable here: tap Next at each turn'}
+async function getLoops(){
+  let k=(location.hash.match(/k=([\w-]+)/)||[])[1];
+  try{if(k)localStorage.setItem('sp_key',k);else k=localStorage.getItem('sp_key')}catch(e){}
+  if(!k)throw new Error('nokey');
+  const raw=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4)),c=>c.charCodeAt(0));
+  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  const buf=new Uint8Array(await (await fetch('loops.enc',{cache:'no-store'})).arrayBuffer());
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+getLoops().then(o=>{MBX=o.mbx;initBase();const d=o.loops;LOOPS=d;
+  $('loop').innerHTML=d.map((l,k)=>`<option value="${k}">${l.id}</option>`).join('');
+  load(0);map.setZoom(17);
+  if(navigator.geolocation)navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});else onErr();
+  if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});
+}).catch(e=>{$('street').textContent=e.message==='nokey'?'Open this page from your private link.':'Could not load the loops. Reload to try again.'});
+}
+</script>
+</body>
+</html>
