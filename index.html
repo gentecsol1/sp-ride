@@ -122,7 +122,7 @@ function draw(){
   const e1=n?n.i:L.line.length-1, n2=L.steps[step+2], e2=n2?n2.i:L.line.length-1;
   const cur=Math.max(s.i,Math.min(idx,e1));
   done.setLatLngs(L.line.slice(0,cur+1));
-  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>left · about ${mins} min · ${L.id} · v4</small>`;}
+  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>left · about ${mins} min · ${L.id} · v5</small>`;}
   aheadC.setLatLngs(L.line.slice(e1,e2+1));ahead.setLatLngs(L.line.slice(e1,e2+1));
   hlC.setLatLngs(L.line.slice(cur,e1+1));hl.setLatLngs(L.line.slice(cur,e1+1));
   hl.setStyle({color:s.film?'#0a84ff':'#5e5ce6'});
@@ -180,7 +180,7 @@ function onPos(p){
     $('rec').textContent=`● REC ${saved+buf.length} pts${db?'':' (saved on phone)'}`;}
   lastQ=q;me=q;
   if(!meDot)meDot=window.L.marker(q,{interactive:false,zIndexOffset:1000,icon:window.L.divIcon({className:'puck',html:'<svg viewBox="0 0 40 40"><path class="cone" d="M20 2l9 16H11z" fill="#0a84ff" opacity=".55"/><circle cx="20" cy="20" r="9" fill="#0a84ff" stroke="#fff" stroke-width="4"/></svg>',iconSize:[40,40],iconAnchor:[20,20]})}).addTo(layer);else meDot.setLatLng(q);
-  {const sv=meDot.getElement()&&meDot.getElement().querySelector('svg');if(sv)sv.style.transform=heading==null?'':`rotate(${heading}deg)`;}
+  setPuck();
   if(!trail)trail=window.L.polyline([],{color:'#1a73e8',weight:3,opacity:.7,renderer:ren}).addTo(layer);
   trail.addLatLng(q);
   // snap: normally a window ahead; when off route for a while, search everything ahead
@@ -230,6 +230,15 @@ function offRoute(q,best,bd){
   $('then').textContent='Rerouting to where you left the route. Your path is being recorded.';
 }
 function clearRR(){rrPath=null;if(rr){rr.setLatLngs([]);rrC.setLatLngs([])}}
+let compass=null,compOn=false;
+function setPuck(){const sv=meDot&&meDot.getElement()&&meDot.getElement().querySelector('svg');if(!sv)return;const h=compass!=null?compass:heading;sv.style.transform=h==null?'':`rotate(${h}deg)`;}
+function onOri(e){let h=null;if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=(360-e.alpha)%360;
+  if(h==null)return;const so=(screen.orientation&&screen.orientation.angle)||window.orientation||0;compass=(h+so+360)%360;setPuck();}
+function startCompass(){if(compOn)return;compOn=true;
+  const D=window.DeviceOrientationEvent;
+  if(D&&typeof D.requestPermission==='function'){D.requestPermission().then(r=>{if(r==='granted')addEventListener('deviceorientation',onOri)}).catch(()=>{compOn=false})}
+  else{addEventListener('deviceorientationabsolute',onOri);addEventListener('deviceorientation',onOri)}}
+document.addEventListener('click',startCompass,{once:false,capture:true});
 let wid=null;
 function startGPS(){if(!navigator.geolocation){onErr({code:0});return}
   if(wid!==null)navigator.geolocation.clearWatch(wid);
