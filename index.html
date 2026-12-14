@@ -129,8 +129,8 @@ function words(s){
   const t={start:'Head out on',straight:'Continue onto',left:'Turn left onto',right:'Turn right onto',kleft:'Bear left onto',kright:'Bear right onto',uturn:'Make a U-turn on'}[s.a];
   return `${t} ${AB(s.full||s.st)}`;
 }
-function sideText(s){return s.film?(s.side==='LEFT'?'◀ RIDE LEFT SIDEWALK':'RIDE RIGHT SIDEWALK ▶')+(s.u?' · U-turn at end':''):'Just ride, no filming'}
-function nextText(n){return (n.cross&&n.cross.length?'cross '+n.cross.join(', then ')+', then ':'')+sideText(n)}
+function sideText(s){return s.film?(s.u?'RIDE RIGHT SIDEWALK ▶ both ways · U-turn at end':(s.side==='LEFT'?'◀ RIDE LEFT SIDEWALK':'RIDE RIGHT SIDEWALK ▶')):'Just ride, no filming'}
+function nextText(n){return (!n.u&&n.cross&&n.cross.length?'cross '+n.cross.join(', then ')+', then ':'')+sideText(n)}
 function draw(){
   const s=L.steps[step],n=L.steps[step+1];
   // banner shows the NEXT manoeuvre while riding the current step
@@ -140,14 +140,14 @@ function draw(){
   if(!n){$('dist').textContent=fmt(cum[cum.length-1]-cum[Math.min(idx,cum.length-1)]);$('street').textContent='Arrive back at your car';}
   else{$('dist').textContent=fmt(d);$('street').textContent=words(n);}
   const cx=$('cross');
-  if(n&&n.cross&&n.cross.length){cx.hidden=false;cx.textContent='⇄ CROSS '+n.cross.join(', then ')+' first';}
+  if(n&&!n.u&&n.cross&&n.cross.length){cx.hidden=false;cx.textContent='⇄ CROSS '+n.cross.join(', then ')+' first';}
   else cx.hidden=true;
   const side=$('side'); side.className=s.film?'film':'ride'; side.textContent='Now: '+sideText(s);
   $('then').innerHTML=n?`Then: ${esc(nextText(n))}`:'Loop finished after this. ☰ → Next loop to keep riding.';
   const e1=n?n.i:L.line.length-1, n2=L.steps[step+2], e2=n2?n2.i:L.line.length-1;
   const cur=Math.max(s.i,Math.min(idx,e1));
   done.setLatLngs(L.line.slice(0,cur+1));
-  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v11</small>`;}
+  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v12</small>`;}
   aheadC.setLatLngs(L.line.slice(e1,e2+1));ahead.setLatLngs(L.line.slice(e1,e2+1));
   hlC.setLatLngs(L.line.slice(cur,e1+1));hl.setLatLngs(L.line.slice(cur,e1+1));
   hl.setStyle({color:s.film?'#0a84ff':'#5e5ce6'});
