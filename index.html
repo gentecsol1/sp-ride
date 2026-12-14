@@ -30,13 +30,15 @@ body{display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
 #bar button,#bar select{font:inherit;font-size:18px;font-weight:700;min-height:48px;border-radius:10px;border:2px solid var(--ink);background:#fff;color:var(--ink)}
 #bar select{padding:0 8px}
 #bar .next{background:var(--ink);color:#fff}
-#status{position:absolute;right:8px;top:8px;left:110px;z-index:500;font-size:14px;cursor:pointer;background:rgba(255,255,255,.9);padding:4px 8px;border-radius:6px}
+#status{position:absolute;right:8px;top:44px;left:8px;z-index:500;font-size:14px;cursor:pointer;background:rgba(255,255,255,.9);padding:4px 8px;border-radius:6px}
 #wrap{position:relative;min-height:0}
 #rec{position:absolute;left:8px;top:8px;z-index:500;font-size:13px;font-weight:700;background:rgba(255,255,255,.9);color:#c00;padding:4px 8px;border-radius:6px}
 #cue.off{background:#fff3b0}
 #wrap #map{position:absolute;inset:0}
 #ctr,#save{position:absolute;z-index:600;right:10px;font:700 16px system-ui;padding:10px 14px;border-radius:24px;border:2px solid #111;background:#fff;color:#111}
 #ctr{bottom:24px}#bm{position:absolute;z-index:600;left:10px;bottom:24px;font:700 16px system-ui;padding:10px 14px;border-radius:24px;border:2px solid #111;background:#fff;color:#111}#ctr.on{background:#1a73e8;color:#fff;border-color:#1a73e8}#save{bottom:80px;font-size:14px;padding:8px 12px}
+
+.ar svg{position:absolute;width:22px;height:22px}
 .leaflet-container{background:#f2f0ec}
 </style>
 </head>
@@ -99,15 +101,28 @@ function draw(){
   else cx.hidden=true;
   const side=$('side'); side.className=s.film?'film':'ride'; side.textContent='Now: '+sideText(s);
   $('then').innerHTML=n?`After the turn: ${esc(nextText(n))} · step ${step+2} of ${L.steps.length}`:`Step ${step+1} of ${L.steps.length}`;
-  hl.setLatLngs(L.line.slice(s.i,(n?n.i:L.line.length-1)+1));
+  const e1=n?n.i:L.line.length-1, n2=L.steps[step+2], e2=n2?n2.i:L.line.length-1;
+  const cur=Math.max(s.i,Math.min(idx,e1));
+  done.setLatLngs(L.line.slice(0,cur+1));
+  aheadC.setLatLngs(L.line.slice(e1,e2+1));ahead.setLatLngs(L.line.slice(e1,e2+1));
+  hlC.setLatLngs(L.line.slice(cur,e1+1));hl.setLatLngs(L.line.slice(cur,e1+1));
+  hl.setStyle({color:s.film?'#0a84ff':'#5e5ce6'});
+  arrows.clearLayers();
+  let acc=0;for(let i=cur+1;i<=e2;i++){acc+=ftDist(L.line[i-1],L.line[i]);if(acc>=120){acc=0;const b=bear(L.line[i-1],L.line[i]);
+    window.L.marker(L.line[i],{interactive:false,keyboard:false,icon:window.L.divIcon({className:'ar',html:`<svg viewBox="0 0 20 20" style="transform:translate(-50%,-50%) rotate(${b}deg)"><path d="M10 3l6 12-6-3-6 3z" fill="#fff"/></svg>`,iconSize:[0,0]})}).addTo(arrows)}}
 }
-let hl;
+let hl,hlC,ahead,aheadC,done,arrows;
 function load(k){
   L=LOOPS[k];step=0;idx=0;layer.clearLayers();
   cum=[0];for(let i=1;i<L.line.length;i++)cum.push(cum[i-1]+ftDist(L.line[i-1],L.line[i]));
     L.steps.forEach((s,j)=>{const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;
-    window.L.polyline(L.line.slice(s.i,e+1),{color:s.film?'#d7261e':'#6b6b6b',weight:s.film?6:3,opacity:.85,renderer:ren}).addTo(layer)});
-  hl=window.L.polyline([],{color:'#111',weight:11,opacity:.35,renderer:ren}).addTo(layer);
+    window.L.polyline(L.line.slice(s.i,e+1),{color:s.film?'#d7261e':'#6b6b6b',weight:s.film?4:2,opacity:.45,renderer:ren}).addTo(layer)});
+  done=window.L.polyline([],{color:'#8e8e93',weight:6,opacity:.8,renderer:ren}).addTo(layer);
+  aheadC=window.L.polyline([],{color:'#fff',weight:13,opacity:.9,renderer:ren}).addTo(layer);
+  ahead=window.L.polyline([],{color:'#64a8ff',weight:8,opacity:.95,renderer:ren}).addTo(layer);
+  hlC=window.L.polyline([],{color:'#fff',weight:16,renderer:ren}).addTo(layer);
+  hl=window.L.polyline([],{color:'#0a84ff',weight:11,renderer:ren}).addTo(layer);
+  arrows=window.L.layerGroup().addTo(layer);
   window.L.circleMarker(L.park,{radius:9,color:'#111',weight:3,fillColor:'#ffd400',fillOpacity:1,renderer:ren}).bindTooltip('Car').addTo(layer);
   meDot=null;trail=null;map.fitBounds(window.L.polyline(L.line).getBounds(),{padding:[20,20]});
   draw();
