@@ -51,7 +51,7 @@ body{display:block;height:100dvh;overflow:hidden}
 #dist{color:#fff}#street{color:#fff}#then{color:#d5e8dc}
 #side{font-size:18px}#side.ride{background:rgba(255,255,255,.18);color:#fff}
 #cross{font-size:17px;border-width:2px}
-#bar{position:fixed;z-index:700;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);border:0;border-radius:18px;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.3);grid-template-columns:auto 1fr 1fr}
+#bar{position:fixed;z-index:700;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);border:0;border-radius:18px;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.3);grid-template-columns:auto auto 1fr 1fr}
 #eta{position:fixed;z-index:700;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 78px);background:#fff;border-radius:14px;padding:6px 14px;font:700 16px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap}
 #eta small{font-weight:500;color:#555}
 #rec,#status{top:auto;bottom:calc(env(safe-area-inset-bottom) + 122px)}
@@ -67,6 +67,8 @@ body{display:block;height:100dvh;overflow:hidden}
 .sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
 #rid{position:fixed;z-index:700;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 112px);background:#30d158;color:#fff;border-radius:12px;padding:3px 10px;font:700 13px system-ui}#rid:empty{display:none}
 #rec,#status{bottom:calc(env(safe-area-inset-bottom) + 146px) !important}#ctr,#bm{bottom:calc(env(safe-area-inset-bottom) + 196px) !important}#save{bottom:calc(env(safe-area-inset-bottom) + 252px) !important}
+#nm{position:fixed;z-index:900;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.4);padding:12px;font:15px system-ui}#nm button{font:700 16px system-ui;min-height:48px;border-radius:12px;border:2px solid #111;background:#fff;color:#111;padding:0 12px}#nm .big{width:100%;margin-top:8px;background:#111;color:#fff}#nm .alt{background:#fff;color:#111}
+#cue.stop{background:#3a3a3c}
 </style>
 </head>
 <body>
@@ -77,13 +79,19 @@ body{display:block;height:100dvh;overflow:hidden}
   <div id="side" class="ride">–</div>
   <div id="then"></div>
 </section>
-<div id="wrap"><div id="map" role="region" aria-label="Loop map"></div><div id="status">GPS: starting…</div><div id="rec">● REC 0 pts</div><button id="ctr" aria-label="Recenter">◎ Recenter</button><button id="bm" aria-label="Switch map or satellite">Sat</button><button id="save" aria-label="Tracks">Tracks</button></div>
-<div id="eta">–</div><div id="rid"></div>
+<div id="wrap"><div id="map" role="region" aria-label="Loop map"></div><div id="status">GPS: starting…</div><div id="rec">● REC 0 pts</div><button id="ctr" aria-label="Recenter">◎ Recenter</button><button id="bm" aria-label="Switch map or satellite">Sat</button></div>
+<div id="eta">–</div><span id="rid" hidden></span>
 <nav id="bar">
+  <button id="menu" aria-label="Navigation options">☰</button>
   <select id="loop" aria-label="Loop"></select>
   <button id="back" aria-label="Previous step">◀ Back</button>
   <button id="next" class="next" aria-label="Next step">Next ▶</button>
 </nav>
+<div id="nm" hidden><div class="tph"><b>Navigation</b><button id="nmx">Close</button></div>
+<button class="big" id="nmNear">Route me to the next unridden point</button>
+<button class="big" id="nmStop">Stop navigation</button>
+<button class="big alt" id="nmTr">Tracks: show, save, delete</button>
+<button class="big alt" id="nmRe">Restart this loop from the start</button></div>
 <div id="tp" hidden><div class="tph"><b>Tracks</b><button id="tpx" aria-label="Close">Done</button></div><div id="tpl"></div><button id="tpn" class="big">+ Start a new track</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -133,7 +141,7 @@ function draw(){
   const e1=n?n.i:L.line.length-1, n2=L.steps[step+2], e2=n2?n2.i:L.line.length-1;
   const cur=Math.max(s.i,Math.min(idx,e1));
   done.setLatLngs(L.line.slice(0,cur+1));
-  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>left · about ${mins} min · ${L.id} · v7</small>`;}
+  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v8</small>`;}
   aheadC.setLatLngs(L.line.slice(e1,e2+1));ahead.setLatLngs(L.line.slice(e1,e2+1));
   hlC.setLatLngs(L.line.slice(cur,e1+1));hl.setLatLngs(L.line.slice(cur,e1+1));
   hl.setStyle({color:s.film?'#0a84ff':'#5e5ce6'});
@@ -141,7 +149,7 @@ function draw(){
   let acc=0;for(let i=cur+1;i<=e2;i++){acc+=ftDist(L.line[i-1],L.line[i]);if(acc>=120){acc=0;const b=bear(L.line[i-1],L.line[i]);
     window.L.marker(L.line[i],{interactive:false,keyboard:false,icon:window.L.divIcon({className:'ar',html:`<svg viewBox="0 0 20 20" style="transform:translate(-50%,-50%) rotate(${b}deg)"><path d="M10 3l6 12-6-3-6 3z" fill="#fff"/></svg>`,iconSize:[0,0]})}).addTo(arrows)}}
 }
-let hl,hlC,ahead,aheadC,done,arrows,ridL,ridden=null;
+let hl,hlC,ahead,aheadC,done,arrows,ridL,ridden=null,ridPct=0;
 function load(k){
   L=LOOPS[k];step=0;idx=0;lastOn=0;rr=null;rrPath=null;layer.clearLayers();
   cum=[0];for(let i=1;i<L.line.length;i++)cum.push(cum[i-1]+ftDist(L.line[i-1],L.line[i]));
@@ -158,7 +166,7 @@ function load(k){
   meDot=null;trail=null;map.fitBounds(window.L.polyline(L.line).getBounds(),{padding:[20,20]});
   draw();
 }
-function setStep(k){clearRR();step=Math.max(0,Math.min(L.steps.length-1,k));idx=L.steps[step].i;draw();
+function setStep(k){if(!navOn){navOn=true;$('cue').classList.remove('stop')}clearRR();step=Math.max(0,Math.min(L.steps.length-1,k));idx=L.steps[step].i;draw();
   if(!me)map.panTo(L.steps[step].at);}
 $('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');map.setView(me||L.steps[step].at,Math.max(map.getZoom(),17))};
 $('bm').onclick=()=>{if(BASES)swapBase()};
@@ -191,6 +199,7 @@ function onPos(p){
   setPuck();
   if(!trail)trail=window.L.polyline([],{color:'#1a73e8',weight:3,opacity:.7,renderer:ren}).addTo(layer);
   trail.addLatLng(q);
+  if(!navOn){$('status').textContent=`GPS ±${Math.round(p.coords.accuracy*3.28)} ft · navigation stopped`;if(follow){if(map.getZoom()<17)map.setView(q,17,{animate:false});else map.panTo(q,{animate:false})}return}
   // snap: normally a window ahead; when off route for a while, search everything ahead
   const wide=offSince&&t-offSince>8000;
   let best=-1,bd=1e9;const lo=Math.max(0,idx-15),hi=wide?L.line.length-1:Math.min(L.line.length-1,idx+250);
@@ -202,7 +211,7 @@ function onPos(p){
   if(follow){if(map.getZoom()<18)map.setView(q,18,{animate:false});else map.panTo(q,{animate:false})}
 }
 let trail=null;
-let G=null,GN=[],lastOn=0,rr=null,rrC=null,rrAt=0,rrPath=null;
+let rrTi=null,G=null,GN=[],lastOn=0,rr=null,rrC=null,rrAt=0,rrPath=null;
 fetch('streets.json').then(r=>r.json()).then(S=>{const id=new Map();const adj=[];
   const nd=p=>{const k=p[0].toFixed(5)+','+p[1].toFixed(5);let i=id.get(k);if(i===undefined){i=GN.length;id.set(k,i);GN.push(p);adj.push([])}return i};
   for(const l of S.lines){let d=0;for(let i=1;i<l.length;i++)d+=ftDist(l[i-1],l[i]);const a=nd(l[0]),b=nd(l[l.length-1]);
@@ -216,8 +225,9 @@ function route(a,b){const n=GN.length,D=new Float64Array(n).fill(1e18),P=new Int
   const pts=[];for(const l of segs)pts.push(...(pts.length?l.slice(1):l));return pts}
 function offRoute(q,best,bd){
   $('cue').classList.add('off');
-  const ti=lastOn,tgt=L.line[ti];
   const now=Date.now();
+  if(now-rrAt>5000||rrTi==null){rrTi=chooseRejoin(q)}
+  const ti=rrTi,tgt=L.line[ti];
   if(G&&(now-rrAt>5000||!rrPath)){rrAt=now;const a=nearNode(q),b=nearNode(tgt);const pth=route(a,b);rrPath=pth?[q,...pth,tgt]:[q,tgt]}
   else if(rrPath)rrPath[0]=q;
   const path=rrPath||[q,tgt];
@@ -237,7 +247,7 @@ function offRoute(q,best,bd){
   const sd=$('side');sd.className='ride';sd.textContent='Follow the blue line back, then: '+(L.steps[k].film?(L.steps[k].side==='LEFT'?'◀ LEFT SIDEWALK':'RIGHT SIDEWALK ▶'):'just ride');
   $('then').textContent='Rerouting to where you left the route. Your path is being recorded.';
 }
-function clearRR(){rrPath=null;if(rr){rr.setLatLngs([]);rrC.setLatLngs([])}}
+function clearRR(){rrPath=null;rrTi=null;if(rr){rr.setLatLngs([]);rrC.setLatLngs([])}}
 let compass=null,compOn=false;
 function setPuck(){const sv=meDot&&meDot.getElement()&&meDot.getElement().querySelector('svg');if(!sv)return;const h=compass!=null?compass:heading;sv.style.transform=h==null?'':`rotate(${h}deg)`;}
 function onOri(e){let h=null;if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=(360-e.alpha)%360;
@@ -248,7 +258,7 @@ function startCompass(){if(compOn)return;compOn=true;
   else{addEventListener('deviceorientationabsolute',onOri);addEventListener('deviceorientation',onOri)}}
 document.addEventListener('click',startCompass,{once:false,capture:true});
 let recOn=true,nPts=0;try{recOn=localStorage.getItem('sp_rec')!=='0'}catch(e){}
-function showRec(){const r=$('rec');r.textContent=recOn?`● REC ${nPts} pts · tap to pause`:'❚❚ Paused · tap to record';r.classList.toggle('paused',!recOn)}
+function showRec(){const r=$('rec');r.textContent=recOn?`● REC ${nPts}`:'❚❚ Paused';r.classList.toggle('paused',!recOn)}
 $('rec').onclick=()=>{recOn=!recOn;try{localStorage.setItem('sp_rec',recOn?'1':'0')}catch(e){};if(!recOn)flush(true);showRec()};
 showRec();
 const TC=['#bf5af2','#ff9f0a','#30d158','#ff375f','#64d2ff','#ac8e68'];
@@ -279,7 +289,7 @@ $('tpl').onclick=e=>{const b=e.target.closest('button');if(!b)return;const sid=b
     try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'+sid+'_'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k))}catch(e){}
     if(sid===SID){buf=[];nPts=0;chunk=0;if(trail)trail.setLatLngs([]);showRec()}
     delete tvis[sid];if(tlay[sid]){map.removeLayer(tlay[sid]);delete tlay[sid]}panel()}};
-$('save').onclick=panel;$('tpx').onclick=()=>{$('tp').hidden=true;paintRidden()};
+$('nmTr').onclick=()=>{$('nm').hidden=true;panel()};$('tpx').onclick=()=>{$('tp').hidden=true;paintRidden()};
 $('tpn').onclick=()=>{flush(true);SID=new Date().toISOString().replace(/[:.]/g,'-');chunk=0;nPts=0;buf=[];if(trail)trail.setLatLngs([]);showRec();panel()};
 setTimeout(drawTracks,1500);
 function paintRidden(){if(!L||!ridL)return;
@@ -297,8 +307,33 @@ function paintRidden(){if(!L||!ridL)return;
   const segs=[];let cur=null;for(let k=0;k<R.length;k++){if(R[k]){if(!cur){cur=[];segs.push(cur);if(k)cur.push(L.line[k-1])}cur.push(L.line[k])}else cur=null}
   ridden=R;ridL.setLatLngs(segs);
   let tot=0,got=0;L.steps.forEach((s,j)=>{if(!s.film)return;const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;for(let k=s.i+1;k<=e;k++){const d=ftDist(L.line[k-1],L.line[k]);tot+=d;if(R[k]&&R[k-1])got+=d}});
-  $('rid').textContent=tot?`${Math.round(100*got/tot)}% of filming ridden`:'';}
+  ridPct=tot?Math.round(100*got/tot):0;}
 setInterval(paintRidden,15000);
+let navOn=true;
+function stopNav(){navOn=false;clearRR();const c=$('cue');c.classList.remove('off');c.classList.add('stop');
+  $('arrow').innerHTML='';$('dist').textContent='Navigation stopped';$('street').textContent='Tap ☰ to resume';$('cross').hidden=true;
+  const sd=$('side');sd.className='ride';sd.textContent='Free ride · track still recording if REC is on';$('then').textContent='';
+  for(const l of [hl,hlC,ahead,aheadC,done])l&&l.setLatLngs([]);arrows&&arrows.clearLayers();}
+function resumeAt(k){navOn=true;$('cue').classList.remove('stop');offSince=0;
+  idx=k;lastOn=k;let j=0;while(L.steps[j+1]&&L.steps[j+1].i<=k)j++;step=j;rrPath=null;rrAt=0;draw();
+  if(me&&ftDist(me,L.line[k])>=120){offSince=Date.now();offRoute(me,k,ftDist(me,L.line[k]))}}
+function nearestUnridden(){paintRidden();if(me)return chooseRejoin(me);const q=me||L.steps[step].at;let best=-1,bd=1e18;
+  for(let j=0;j<L.steps.length;j++){const s=L.steps[j];if(!s.film)continue;const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;
+    for(let k=s.i;k<=e;k++){if(ridden&&ridden[k])continue;const d=ftDist(q,L.line[k]);if(d<bd){bd=d;best=k}}}
+  return best<0?null:best}
+$('menu').onclick=()=>{$('nm').hidden=false};$('nmx').onclick=()=>{$('nm').hidden=true};
+$('nmStop').onclick=()=>{$('nm').hidden=true;stopNav()};
+$('nmRe').onclick=()=>{$('nm').hidden=true;navOn=true;$('cue').classList.remove('stop');load(+$('loop').value)};
+$('nmNear').textContent='Route me to the best next point';$('nmNear').onclick=()=>{$('nm').hidden=true;const k=nearestUnridden();if(k==null){$('dist').textContent='All filming on this loop is ridden';return}resumeAt(k)};
+// pick where to rejoin: nearest unridden filming point, penalised for unridden filming it would skip
+function chooseRejoin(q){if(!ridden)paintRidden();const R=ridden||new Uint8Array(L.line.length);
+  const film=new Uint8Array(L.line.length);L.steps.forEach((s,j)=>{if(!s.film)return;const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;for(let k=s.i;k<=e;k++)film[k]=1});
+  let first=-1;for(let k=0;k<L.line.length;k++)if(film[k]&&!R[k]){first=k;break}
+  if(first<0)return Math.min(lastOn,L.line.length-1);
+  let best=first,bs=1e18,skipped=0;
+  for(let k=first;k<L.line.length;k++){if(k>first&&film[k-1]&&!R[k-1])skipped+=ftDist(L.line[k-1],L.line[k]);
+    if(!film[k]||R[k])continue;const sc=ftDist(q,L.line[k])+1.5*skipped;if(sc<bs){bs=sc;best=k}}
+  return best}
 let wid=null;
 function startGPS(){if(!navigator.geolocation){onErr({code:0});return}
   if(wid!==null)navigator.geolocation.clearWatch(wid);
