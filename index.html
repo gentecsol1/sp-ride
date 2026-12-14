@@ -91,6 +91,7 @@ body{display:block;height:100dvh;overflow:hidden}
 </nav>
 <div id="nm" hidden><div class="tph"><b>Menu</b><button id="nmx">Close</button></div>
 <button class="big" id="nmStop">Stop navigation</button>
+<button class="big" id="nmHere">Start this loop from where I am</button>
 <button class="big" id="nmNx">Go to the next loop</button>
 <button class="big alt" id="nmTr">My tracks</button>
 <p style="margin:8px 2px 0;color:#555;font-size:13px">Off route? It reroutes you automatically. To restart a loop, pick it again in the loop list.</p></div>
@@ -135,8 +136,8 @@ function words(s){
   const t={start:'Head out on',straight:'Continue onto',left:'Turn left onto',right:'Turn right onto',kleft:'Bear left onto',kright:'Bear right onto',uturn:'Make a U-turn on'}[s.a];
   return `${t} ${AB(s.full||s.st)}`;
 }
-function sideText(s){return s.film?(s.u?'RIDE RIGHT SIDEWALK ▶ both ways · U-turn at end':(s.side==='LEFT'?'◀ RIDE LEFT SIDEWALK':'RIDE RIGHT SIDEWALK ▶')):'Just ride, no filming'}
-function nextText(n){return (!n.u&&n.cross&&n.cross.length?'cross '+n.cross.join(', then ')+', then ':'')+sideText(n)}
+function sideText(s){return s.film?(s.side==='LEFT'?'◀ RIDE LEFT SIDEWALK':'RIDE RIGHT SIDEWALK ▶')+(s.u?' · U-turn at end':''):'Just ride, no filming'}
+function nextText(n){return (n.cross&&n.cross.length?'cross '+n.cross.join(', then ')+', then ':'')+sideText(n)}
 function draw(){
   const s=L.steps[step],n=L.steps[step+1];
   // banner shows the NEXT manoeuvre while riding the current step
@@ -146,14 +147,14 @@ function draw(){
   if(!n){$('dist').textContent=fmt(cum[cum.length-1]-cum[Math.min(idx,cum.length-1)]);$('street').textContent='Arrive back at your car';}
   else{$('dist').textContent=fmt(d);$('street').textContent=words(n);}
   const cx=$('cross');
-  if(n&&!n.u&&n.cross&&n.cross.length){cx.hidden=false;cx.textContent='⇄ CROSS '+n.cross.join(', then ')+' first';}
+  if(n&&n.cross&&n.cross.length){cx.hidden=false;cx.textContent='⇄ CROSS '+n.cross.join(', then ')+' first';}
   else cx.hidden=true;
   const side=$('side'); side.className=s.film?'film':'ride'; side.textContent='Now: '+sideText(s);
   $('then').innerHTML=n?`Then: ${esc(nextText(n))}`:'Loop finished after this. ☰ → Next loop to keep riding.';
   const e1=n?n.i:L.line.length-1, n2=L.steps[step+2], e2=n2?n2.i:L.line.length-1;
   const cur=Math.max(s.i,Math.min(idx,e1));
   done.setLatLngs(L.line.slice(0,cur+1));
-  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v11.2</small>`;}
+  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v11.3</small>`;}
   aheadC.setLatLngs(L.line.slice(e1,e2+1));ahead.setLatLngs(L.line.slice(e1,e2+1));
   hlC.setLatLngs(L.line.slice(cur,e1+1));hl.setLatLngs(L.line.slice(cur,e1+1));
   hl.setStyle({color:s.film?'#0a84ff':'#5e5ce6'});
@@ -162,8 +163,8 @@ function draw(){
     window.L.marker(L.line[i],{interactive:false,keyboard:false,icon:window.L.divIcon({className:'ar',html:`<svg viewBox="0 0 20 20" style="transform:translate(-50%,-50%) rotate(${b}deg)"><path d="M10 3l6 12-6-3-6 3z" fill="#fff"/></svg>`,iconSize:[0,0]})}).addTo(arrows)}}
 }
 let hl,hlC,ahead,aheadC,done,arrows,ridL,ridden=null,ridPct=0;
-function load(k){
-  L=LOOPS[k];step=0;idx=0;lastOn=0;rr=null;rrPath=null;layer.clearLayers();
+function load(k,rot){
+  L=rot||LOOPS[k];step=0;idx=0;lastOn=0;rr=null;rrPath=null;layer.clearLayers();
   cum=[0];for(let i=1;i<L.line.length;i++)cum.push(cum[i-1]+ftDist(L.line[i-1],L.line[i]));
     L.steps.forEach((s,j)=>{const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;
     window.L.polyline(L.line.slice(s.i,e+1),{color:s.film?'#d7261e':'#6b6b6b',weight:s.film?4:2,opacity:.45,renderer:ren}).addTo(layer)});
@@ -364,6 +365,19 @@ function chooseRejoin(q){if(!ridden)paintRidden();const R=ridden||new Uint8Array
   for(let k=first;k<L.line.length;k++){if(k>first&&film[k-1]&&!R[k-1])skipped+=ftDist(L.line[k-1],L.line[k]);
     if(!film[k]||R[k])continue;const sc=ftDist(q,L.line[k])+1.5*skipped;if(sc<bs){bs=sc;best=k}}
   return best}
+// rotate the closed loop so it starts at line index k (the loop starts and ends at the car)
+function rotated(O,k){const n=O.line.length;if(k<=0||k>=n-1)return O;
+  const line=O.line.slice(k).concat(O.line.slice(1,k+1));const off=n-k-1;
+  const steps=[];let cur=null;for(const s of O.steps)if(s.i<=k)cur=s;
+  steps.push(Object.assign({},cur,{i:0,a:'start',cross:[]}));
+  for(const s of O.steps){if(s.i>k)steps.push(Object.assign({},s,{i:s.i-k}))}
+  for(const s of O.steps){if(s.i<k&&s.i+off>0){const t=Object.assign({},s,{i:s.i+off});if(t.a==='start')t.a='straight';if(t.i<line.length-1)steps.push(t)}}
+  steps.sort((a,b)=>a.i-b.i);const ded=[];for(const s of steps){if(ded.length&&ded[ded.length-1].i===s.i)continue;ded.push(s)}
+  return Object.assign({},O,{line,steps:ded})}
+$('nmHere').onclick=()=>{$('nm').hidden=true;const q=me;if(!q){$('dist').textContent='Waiting for GPS…';return}
+  const i0=+$('loop').value,O=LOOPS[i0];if(!ridden)paintRidden();
+  let best=0,bd=1e18;O.line.forEach((p,i)=>{const d=ftDist(q,p);if(d<bd){bd=d;best=i}});
+  load(i0,rotated(O,best));navOn=true;$('cue').classList.remove('stop');draw();};
 $('nmNx').onclick=()=>{$('nm').hidden=true;const q=me||L.line[L.line.length-1];const cur=+$('loop').value;
   let bk=-1,bd=1e18;LOOPS.forEach((l,k)=>{if(k===cur)return;let d=1e18;for(let i=0;i<l.line.length;i+=3){const x=ftDist(q,l.line[i]);if(x<d)d=x}if(d<bd){bd=d;bk=k}});
   if(bk<0)return;$('loop').value=bk;load(bk);navOn=true;$('cue').classList.remove('stop');const k=chooseRejoin(q);resumeAt(k);};
