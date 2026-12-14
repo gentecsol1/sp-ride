@@ -67,7 +67,8 @@ body{display:block;height:100dvh;overflow:hidden}
 .sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
 #rid{position:fixed;z-index:700;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 112px);background:#30d158;color:#fff;border-radius:12px;padding:3px 10px;font:700 13px system-ui}#rid:empty{display:none}
 #rec,#status{bottom:calc(env(safe-area-inset-bottom) + 146px) !important}#ctr,#bm{bottom:calc(env(safe-area-inset-bottom) + 196px) !important}#save{bottom:calc(env(safe-area-inset-bottom) + 252px) !important}
-#nm{position:fixed;z-index:900;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.4);padding:12px;font:15px system-ui}#nm button{font:700 16px system-ui;min-height:48px;border-radius:12px;border:2px solid #111;background:#fff;color:#111;padding:0 12px}#nm .big{width:100%;margin-top:8px;background:#111;color:#fff}#nm .alt{background:#fff;color:#111}
+#sy{max-height:85dvh;overflow:auto;position:fixed;z-index:900;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.4);padding:12px;font:15px system-ui}#sy button{font:700 16px system-ui;min-height:48px;border-radius:12px;border:2px solid #111;background:#fff;color:#111;padding:0 12px}#sy .big{width:100%;margin-top:8px;background:#111;color:#fff}#sy .alt{background:#fff;color:#111}
+#nm{max-height:85dvh;overflow:auto;position:fixed;z-index:900;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.4);padding:12px;font:15px system-ui}#nm button{font:700 16px system-ui;min-height:48px;border-radius:12px;border:2px solid #111;background:#fff;color:#111;padding:0 12px}#nm .big{width:100%;margin-top:8px;background:#111;color:#fff}#nm .alt{background:#fff;color:#111}
 #cue.stop{background:#3a3a3c}
 </style>
 </head>
@@ -92,7 +93,12 @@ body{display:block;height:100dvh;overflow:hidden}
 <button class="big" id="nmStop">Stop navigation</button>
 <button class="big" id="nmNx">Ride on to the nearest next loop (skip the car)</button>
 <button class="big alt" id="nmTr">Tracks: show, save, delete</button>
+<button class="big alt" id="nmSy">Auto-sync tracks to Claude</button>
 <button class="big alt" id="nmRe">Restart this loop from the start</button></div>
+<div id="sy" hidden><div class="tph"><b>Auto-sync</b><button id="syx">Close</button></div>
+<p style="margin:4px 0 8px">Paste your GitHub token for sp-ride. It stays on this phone only.</p>
+<input id="syt" type="password" autocomplete="off" placeholder="github_pat_…" style="width:100%;font:16px system-ui;padding:10px;border:2px solid #111;border-radius:10px">
+<button class="big" id="sys">Save and sync now</button><button class="big alt" id="syo">Turn off auto-sync</button><p id="sym" style="margin:8px 0 0;color:#555"></p></div>
 <div id="tp" hidden><div class="tph"><b>Tracks</b><button id="tpx" aria-label="Close">Done</button></div><div id="tpl"></div><button id="tpn" class="big">+ Start a new track</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -142,7 +148,7 @@ function draw(){
   const e1=n?n.i:L.line.length-1, n2=L.steps[step+2], e2=n2?n2.i:L.line.length-1;
   const cur=Math.max(s.i,Math.min(idx,e1));
   done.setLatLngs(L.line.slice(0,cur+1));
-  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v9</small>`;}
+  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v10</small>`;}
   aheadC.setLatLngs(L.line.slice(e1,e2+1));ahead.setLatLngs(L.line.slice(e1,e2+1));
   hlC.setLatLngs(L.line.slice(cur,e1+1));hl.setLatLngs(L.line.slice(cur,e1+1));
   hl.setStyle({color:s.film?'#0a84ff':'#5e5ce6'});
@@ -193,7 +199,7 @@ function onPos(p){
   const t=Date.now();
   if(lastQ&&ftDist(lastQ,q)>8)heading=bear(lastQ,q);
   if(!lastQ||ftDist(lastQ,q)>8||t-lastRec>5000){lastRec=t;
-    if(recOn){buf.push([+q[0].toFixed(6),+q[1].toFixed(6),Math.round(p.coords.accuracy),t,L?L.id:'',step]);nPts++}
+    if(recOn){buf.push([+q[0].toFixed(5),+q[1].toFixed(5),Math.round(p.coords.accuracy),t,L?L.id:'',step]);nPts++}
     showRec();}
   lastQ=q;me=q;
   if(!meDot)meDot=window.L.marker(q,{interactive:false,zIndexOffset:1000,icon:window.L.divIcon({className:'puck',html:'<svg viewBox="0 0 40 40"><path class="cone" d="M20 2l9 16H11z" fill="#0a84ff" opacity=".55"/><circle cx="20" cy="20" r="9" fill="#0a84ff" stroke="#fff" stroke-width="4"/></svg>',iconSize:[40,40],iconAnchor:[20,20]})}).addTo(layer);else meDot.setLatLng(q);
@@ -259,7 +265,7 @@ function startCompass(){if(compOn)return;compOn=true;
   else{addEventListener('deviceorientationabsolute',onOri);addEventListener('deviceorientation',onOri)}}
 document.addEventListener('click',startCompass,{once:false,capture:true});
 let recOn=true,nPts=0;try{recOn=localStorage.getItem('sp_rec')!=='0'}catch(e){}
-function showRec(){const r=$('rec');r.textContent=recOn?`● REC ${nPts}`:'❚❚ Paused';r.classList.toggle('paused',!recOn)}
+function showRec(){const r=$('rec');r.textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');r.classList.toggle('paused',!recOn)}
 $('rec').onclick=()=>{recOn=!recOn;try{localStorage.setItem('sp_rec',recOn?'1':'0')}catch(e){};if(!recOn)flush(true);showRec()};
 showRec();
 const TC=['#bf5af2','#ff9f0a','#30d158','#ff375f','#64d2ff','#ac8e68'];
@@ -338,6 +344,30 @@ function chooseRejoin(q){if(!ridden)paintRidden();const R=ridden||new Uint8Array
 $('nmNx').onclick=()=>{$('nm').hidden=true;const q=me||L.line[L.line.length-1];const cur=+$('loop').value;
   let bk=-1,bd=1e18;LOOPS.forEach((l,k)=>{if(k===cur)return;let d=1e18;for(let i=0;i<l.line.length;i+=3){const x=ftDist(q,l.line[i]);if(x<d)d=x}if(d<bd){bd=d;bk=k}});
   if(bk<0)return;$('loop').value=bk;load(bk);navOn=true;$('cue').classList.remove('stop');const k=chooseRejoin(q);resumeAt(k);};
+// ---- auto-sync: encrypted track chunks to the sp-ride repo
+let syncing=false;var syncMsg='';
+const GHAPI='https://api.github.com/repos/gentecsol1/sp-ride/contents/tracks/';
+function ghTok(){try{return localStorage.getItem('sp_gh')||''}catch(e){return ''}}
+function b64(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode(...u8.subarray(i,i+0x8000));return btoa(s)}
+async function syncNow(){const tok=ghTok();if(!tok||!AKEY||syncing||!navigator.onLine)return;syncing=true;
+  let done={};try{done=JSON.parse(localStorage.getItem('sp_synced')||'{}')}catch(e){}
+  let n=0,err='';
+  try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_')&&!done[k])ks.push(k)}
+    for(const k of ks){const raw=localStorage.getItem(k);const iv=crypto.getRandomValues(new Uint8Array(12));
+      const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},AKEY,new TextEncoder().encode(raw)));
+      const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);
+      const name=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('')+'.bin';
+      const r=await fetch(GHAPI+name,{method:'PUT',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},body:JSON.stringify({message:'update',content:b64(all)})});
+      if(r.ok||r.status===422){done[k]=1;n++}else{err=r.status===401||r.status===403?'token rejected':'upload failed ('+r.status+')';break}}
+  }catch(e){err='offline, will retry'}
+  try{localStorage.setItem('sp_synced',JSON.stringify(done))}catch(e){}
+  syncing=false;syncMsg=err?'☁ '+err:'☁ synced';showRec();if($('sym'))$('sym').textContent=err?('Problem: '+err):(n?`Uploaded ${n} new part(s).`:'Everything is synced.');}
+setInterval(()=>{flush(true);syncNow()},120000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)syncNow()});
+$('nmSy').onclick=()=>{$('nm').hidden=true;$('syt').value=ghTok();$('sym').textContent=ghTok()?'Auto-sync is on.':'Auto-sync is off.';$('sy').hidden=false};
+$('syx').onclick=()=>{$('sy').hidden=true};
+$('sys').onclick=()=>{try{localStorage.setItem('sp_gh',$('syt').value.trim())}catch(e){};flush(true);$('sym').textContent='Syncing…';syncNow()};
+$('syo').onclick=()=>{try{localStorage.removeItem('sp_gh')}catch(e){};syncMsg='';showRec();$('sym').textContent='Auto-sync is off.'};
 let wid=null;
 function startGPS(){if(!navigator.geolocation){onErr({code:0});return}
   if(wid!==null)navigator.geolocation.clearWatch(wid);
@@ -348,12 +378,13 @@ function onErr(e){const c=e&&e.code;const st=$('status');
   else if(c===2||c===3){st.innerHTML='No GPS fix yet. <b>Tap to retry</b>';setTimeout(startGPS,5000)}
   else st.textContent='This browser has no GPS: tap Next at each turn';}
 $('status').onclick=startGPS;
+let AKEY=null;
 async function getLoops(){
   let k=(location.hash.match(/k=([\w-]+)/)||[])[1];
   try{if(k)localStorage.setItem('sp_key',k);else k=localStorage.getItem('sp_key')}catch(e){}
   if(!k)throw new Error('nokey');
   const raw=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4)),c=>c.charCodeAt(0));
-  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt','encrypt']);AKEY=key;
   const buf=new Uint8Array(await (await fetch('loops.enc',{cache:'no-store'})).arrayBuffer());
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
   return JSON.parse(new TextDecoder().decode(pt));
