@@ -90,6 +90,7 @@ body{display:block;height:100dvh;overflow:hidden}
 <div id="nm" hidden><div class="tph"><b>Navigation</b><button id="nmx">Close</button></div>
 <button class="big" id="nmNear">Route me to the next unridden point</button>
 <button class="big" id="nmStop">Stop navigation</button>
+<button class="big" id="nmNx">Ride on to the nearest next loop (skip the car)</button>
 <button class="big alt" id="nmTr">Tracks: show, save, delete</button>
 <button class="big alt" id="nmRe">Restart this loop from the start</button></div>
 <div id="tp" hidden><div class="tph"><b>Tracks</b><button id="tpx" aria-label="Close">Done</button></div><div id="tpl"></div><button id="tpn" class="big">+ Start a new track</button></div>
@@ -131,7 +132,7 @@ function draw(){
   const show=n||s;
   $('arrow').innerHTML=`<path d="${AR[n?n.a:'straight']}" fill="none" stroke="#111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`;
   let d=n?(cum[n.i]-cum[Math.min(idx,n.i)]):0;
-  if(!n){$('dist').textContent='Last step';$('street').textContent='Then back to the car';}
+  if(!n){$('dist').textContent='Last step';$('street').textContent='Then back to the car, or ☰ → next loop';}
   else{$('dist').textContent=fmt(d);$('street').textContent=words(n);}
   const cx=$('cross');
   if(n&&n.cross&&n.cross.length){cx.hidden=false;cx.textContent='⇄ CROSS '+n.cross.join(', then ')+' first';}
@@ -141,7 +142,7 @@ function draw(){
   const e1=n?n.i:L.line.length-1, n2=L.steps[step+2], e2=n2?n2.i:L.line.length-1;
   const cur=Math.max(s.i,Math.min(idx,e1));
   done.setLatLngs(L.line.slice(0,cur+1));
-  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v8</small>`;}
+  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>· ${mins} min · ${ridPct}% done · ${L.id} v9</small>`;}
   aheadC.setLatLngs(L.line.slice(e1,e2+1));ahead.setLatLngs(L.line.slice(e1,e2+1));
   hlC.setLatLngs(L.line.slice(cur,e1+1));hl.setLatLngs(L.line.slice(cur,e1+1));
   hl.setStyle({color:s.film?'#0a84ff':'#5e5ce6'});
@@ -242,7 +243,7 @@ function offRoute(q,best,bd){
   $('arrow').innerHTML=`<path d="${AR[a]}" fill="none" stroke="#111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`;
   $('dist').textContent=fmt(tot);
   let k=0;while(L.steps[k+1]&&L.steps[k+1].i<=ti)k++;
-  $('street').textContent='OFF ROUTE: back to '+L.steps[k].st;
+  $('street').textContent='Head to '+L.steps[k].st;
   $('cross').hidden=true;
   const sd=$('side');sd.className='ride';sd.textContent='Follow the blue line back, then: '+(L.steps[k].film?(L.steps[k].side==='LEFT'?'◀ LEFT SIDEWALK':'RIGHT SIDEWALK ▶'):'just ride');
   $('then').textContent='Rerouting to where you left the route. Your path is being recorded.';
@@ -334,6 +335,9 @@ function chooseRejoin(q){if(!ridden)paintRidden();const R=ridden||new Uint8Array
   for(let k=first;k<L.line.length;k++){if(k>first&&film[k-1]&&!R[k-1])skipped+=ftDist(L.line[k-1],L.line[k]);
     if(!film[k]||R[k])continue;const sc=ftDist(q,L.line[k])+1.5*skipped;if(sc<bs){bs=sc;best=k}}
   return best}
+$('nmNx').onclick=()=>{$('nm').hidden=true;const q=me||L.line[L.line.length-1];const cur=+$('loop').value;
+  let bk=-1,bd=1e18;LOOPS.forEach((l,k)=>{if(k===cur)return;let d=1e18;for(let i=0;i<l.line.length;i+=3){const x=ftDist(q,l.line[i]);if(x<d)d=x}if(d<bd){bd=d;bk=k}});
+  if(bk<0)return;$('loop').value=bk;load(bk);navOn=true;$('cue').classList.remove('stop');const k=chooseRejoin(q);resumeAt(k);};
 let wid=null;
 function startGPS(){if(!navigator.geolocation){onErr({code:0});return}
   if(wid!==null)navigator.geolocation.clearWatch(wid);
