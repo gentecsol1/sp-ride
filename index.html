@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Santa Paula ride cues</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -38,8 +38,25 @@ body{display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
 #ctr,#save{position:absolute;z-index:600;right:10px;font:700 16px system-ui;padding:10px 14px;border-radius:24px;border:2px solid #111;background:#fff;color:#111}
 #ctr{bottom:24px}#bm{position:absolute;z-index:600;left:10px;bottom:24px;font:700 16px system-ui;padding:10px 14px;border-radius:24px;border:2px solid #111;background:#fff;color:#111}#ctr.on{background:#1a73e8;color:#fff;border-color:#1a73e8}#save{bottom:80px;font-size:14px;padding:8px 12px}
 
+.puck svg{width:40px;height:40px;transition:transform .3s}
 .ar svg{position:absolute;width:22px;height:22px}
 .leaflet-container{background:#f2f0ec}
+
+/* Apple-Maps-style layout: full-screen map, floating cards */
+body{display:block;height:100dvh;overflow:hidden}
+#wrap{position:fixed;inset:0}
+#cue{position:fixed;z-index:700;top:calc(env(safe-area-inset-top) + 6px);left:8px;right:8px;border:0;border-radius:18px;background:#1f5132;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);padding:10px 12px}
+#cue.off{background:#8a5a00}
+#cue #arrow path{stroke:#fff}
+#dist{color:#fff}#street{color:#fff}#then{color:#d5e8dc}
+#side{font-size:18px}#side.ride{background:rgba(255,255,255,.18);color:#fff}
+#cross{font-size:17px;border-width:2px}
+#bar{position:fixed;z-index:700;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);border:0;border-radius:18px;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.3);grid-template-columns:auto 1fr 1fr}
+#eta{position:fixed;z-index:700;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 78px);background:#fff;border-radius:14px;padding:6px 14px;font:700 16px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap}
+#eta small{font-weight:500;color:#555}
+#rec,#status{top:auto;bottom:calc(env(safe-area-inset-bottom) + 122px)}
+#rec{left:8px}#status{left:auto;right:8px;max-width:60%}
+#ctr{bottom:calc(env(safe-area-inset-bottom) + 170px)}#bm{bottom:calc(env(safe-area-inset-bottom) + 170px)}#save{bottom:calc(env(safe-area-inset-bottom) + 226px)}
 </style>
 </head>
 <body>
@@ -51,6 +68,7 @@ body{display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
   <div id="then"></div>
 </section>
 <div id="wrap"><div id="map" role="region" aria-label="Loop map"></div><div id="status">GPS: starting…</div><div id="rec">● REC 0 pts</div><button id="ctr" aria-label="Recenter">◎ Recenter</button><button id="bm" aria-label="Switch map or satellite">Sat</button><button id="save" aria-label="Save track">Save track</button></div>
+<div id="eta">–</div>
 <nav id="bar">
   <select id="loop" aria-label="Loop"></select>
   <button id="back" aria-label="Previous step">◀ Back</button>
@@ -104,6 +122,7 @@ function draw(){
   const e1=n?n.i:L.line.length-1, n2=L.steps[step+2], e2=n2?n2.i:L.line.length-1;
   const cur=Math.max(s.i,Math.min(idx,e1));
   done.setLatLngs(L.line.slice(0,cur+1));
+  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>left · about ${mins} min · ${L.id} · v4</small>`;}
   aheadC.setLatLngs(L.line.slice(e1,e2+1));ahead.setLatLngs(L.line.slice(e1,e2+1));
   hlC.setLatLngs(L.line.slice(cur,e1+1));hl.setLatLngs(L.line.slice(cur,e1+1));
   hl.setStyle({color:s.film?'#0a84ff':'#5e5ce6'});
@@ -113,7 +132,7 @@ function draw(){
 }
 let hl,hlC,ahead,aheadC,done,arrows;
 function load(k){
-  L=LOOPS[k];step=0;idx=0;layer.clearLayers();
+  L=LOOPS[k];step=0;idx=0;lastOn=0;rr=null;rrPath=null;layer.clearLayers();
   cum=[0];for(let i=1;i<L.line.length;i++)cum.push(cum[i-1]+ftDist(L.line[i-1],L.line[i]));
     L.steps.forEach((s,j)=>{const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;
     window.L.polyline(L.line.slice(s.i,e+1),{color:s.film?'#d7261e':'#6b6b6b',weight:s.film?4:2,opacity:.45,renderer:ren}).addTo(layer)});
@@ -127,7 +146,7 @@ function load(k){
   meDot=null;trail=null;map.fitBounds(window.L.polyline(L.line).getBounds(),{padding:[20,20]});
   draw();
 }
-function setStep(k){step=Math.max(0,Math.min(L.steps.length-1,k));idx=L.steps[step].i;draw();
+function setStep(k){clearRR();step=Math.max(0,Math.min(L.steps.length-1,k));idx=L.steps[step].i;draw();
   if(!me)map.panTo(L.steps[step].at);}
 $('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');map.setView(me||L.steps[step].at,Math.max(map.getZoom(),17))};
 $('save').onclick=()=>{flush(true);const all=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_')){const o=JSON.parse(localStorage.getItem(k));all.push(...o.pts)}}}catch(e){}
@@ -160,7 +179,8 @@ function onPos(p){
     buf.push([+q[0].toFixed(6),+q[1].toFixed(6),Math.round(p.coords.accuracy),t,L?L.id:'',step]);
     $('rec').textContent=`● REC ${saved+buf.length} pts${db?'':' (saved on phone)'}`;}
   lastQ=q;me=q;
-  if(!meDot)meDot=window.L.circleMarker(q,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1,renderer:ren}).addTo(layer);else meDot.setLatLng(q);
+  if(!meDot)meDot=window.L.marker(q,{interactive:false,zIndexOffset:1000,icon:window.L.divIcon({className:'puck',html:'<svg viewBox="0 0 40 40"><path class="cone" d="M20 2l9 16H11z" fill="#0a84ff" opacity=".55"/><circle cx="20" cy="20" r="9" fill="#0a84ff" stroke="#fff" stroke-width="4"/></svg>',iconSize:[40,40],iconAnchor:[20,20]})}).addTo(layer);else meDot.setLatLng(q);
+  {const sv=meDot.getElement()&&meDot.getElement().querySelector('svg');if(sv)sv.style.transform=heading==null?'':`rotate(${heading}deg)`;}
   if(!trail)trail=window.L.polyline([],{color:'#1a73e8',weight:3,opacity:.7,renderer:ren}).addTo(layer);
   trail.addLatLng(q);
   // snap: normally a window ahead; when off route for a while, search everything ahead
@@ -168,25 +188,48 @@ function onPos(p){
   let best=-1,bd=1e9;const lo=Math.max(0,idx-15),hi=wide?L.line.length-1:Math.min(L.line.length-1,idx+250);
   for(let i=lo;i<=hi;i++){const d=ftDist(q,L.line[i]);if(d<bd){bd=d;best=i}}
   const on=bd<120;
-  if(on){offSince=0;idx=best;let k=step;while(L.steps[k+1]&&L.steps[k+1].i<=idx)k++;step=k;draw();$('cue').classList.remove('off');}
+  if(on){offSince=0;idx=best;lastOn=idx;clearRR();let k=step;while(L.steps[k+1]&&L.steps[k+1].i<=idx)k++;step=k;draw();$('cue').classList.remove('off');}
   else{if(!offSince)offSince=t;offRoute(q,best,bd);}
   $('status').textContent=`GPS ±${Math.round(p.coords.accuracy*3.28)} ft · ${on?'on route':'off route '+Math.round(bd)+' ft'}`;
-  if(follow)map.panTo(q,{animate:false});
+  if(follow){if(map.getZoom()<18)map.setView(q,18,{animate:false});else map.panTo(q,{animate:false})}
 }
 let trail=null;
+let G=null,GN=[],lastOn=0,rr=null,rrC=null,rrAt=0,rrPath=null;
+fetch('streets.json').then(r=>r.json()).then(S=>{const id=new Map();const adj=[];
+  const nd=p=>{const k=p[0].toFixed(5)+','+p[1].toFixed(5);let i=id.get(k);if(i===undefined){i=GN.length;id.set(k,i);GN.push(p);adj.push([])}return i};
+  for(const l of S.lines){let d=0;for(let i=1;i<l.length;i++)d+=ftDist(l[i-1],l[i]);const a=nd(l[0]),b=nd(l[l.length-1]);
+    adj[a].push([b,d,l]);adj[b].push([a,d,l.slice().reverse()])}
+  G=adj}).catch(()=>{});
+function nearNode(q){let bi=-1,bd=1e9;for(let i=0;i<GN.length;i++){const d=ftDist(q,GN[i]);if(d<bd){bd=d;bi=i}}return bi}
+function route(a,b){const n=GN.length,D=new Float64Array(n).fill(1e18),P=new Int32Array(n).fill(-1),PE=new Array(n),seen=new Uint8Array(n);D[a]=0;
+  for(;;){let u=-1,m=1e18;for(let i=0;i<n;i++)if(!seen[i]&&D[i]<m){m=D[i];u=i}if(u<0||u===b)break;seen[u]=1;
+    for(const [v,w,l] of G[u])if(D[u]+w<D[v]){D[v]=D[u]+w;P[v]=u;PE[v]=l}}
+  if(P[b]<0&&a!==b)return null;const segs=[];for(let v=b;v!==a;v=P[v])segs.push(PE[v]);segs.reverse();
+  const pts=[];for(const l of segs)pts.push(...(pts.length?l.slice(1):l));return pts}
 function offRoute(q,best,bd){
   $('cue').classList.add('off');
-  const tgt=L.line[best];const b=bear(q,tgt);
+  const ti=lastOn,tgt=L.line[ti];
+  const now=Date.now();
+  if(G&&(now-rrAt>5000||!rrPath)){rrAt=now;const a=nearNode(q),b=nearNode(tgt);const pth=route(a,b);rrPath=pth?[q,...pth,tgt]:[q,tgt]}
+  else if(rrPath)rrPath[0]=q;
+  const path=rrPath||[q,tgt];
+  if(!rr){rrC=window.L.polyline([],{color:'#fff',weight:13,renderer:ren}).addTo(layer);rr=window.L.polyline([],{color:'#0a84ff',weight:9,lineCap:'round',renderer:ren}).addTo(layer)}
+  rrC.setLatLngs(path);rr.setLatLngs(path);
+  let tot=0;for(let i=1;i<path.length;i++)tot+=ftDist(path[i-1],path[i]);
+  // first real turn: point about 60 ft ahead along the path
+  let j=1,acc=0;while(j<path.length-1&&acc+ftDist(path[j-1],path[j])<60){acc+=ftDist(path[j-1],path[j]);j++}
+  const b=bear(q,path[Math.min(j,path.length-1)]);
   let rel=heading==null?null:((b-heading+540)%360)-180;
   const a=rel==null?'straight':Math.abs(rel)<30?'straight':Math.abs(rel)>150?'uturn':rel>0?'right':'left';
   $('arrow').innerHTML=`<path d="${AR[a]}" fill="none" stroke="#111" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`;
-  $('dist').textContent=fmt(bd);
-  let k=0;while(L.steps[k+1]&&L.steps[k+1].i<=best)k++;
+  $('dist').textContent=fmt(tot);
+  let k=0;while(L.steps[k+1]&&L.steps[k+1].i<=ti)k++;
   $('street').textContent='OFF ROUTE: back to '+L.steps[k].st;
   $('cross').hidden=true;
-  const sd=$('side');sd.className='ride';sd.textContent='Head back to the route line, then: '+(L.steps[k].film?(L.steps[k].side==='LEFT'?'◀ LEFT SIDEWALK':'RIGHT SIDEWALK ▶'):'just ride');
-  $('then').textContent='Your path is being recorded.';
+  const sd=$('side');sd.className='ride';sd.textContent='Follow the blue line back, then: '+(L.steps[k].film?(L.steps[k].side==='LEFT'?'◀ LEFT SIDEWALK':'RIGHT SIDEWALK ▶'):'just ride');
+  $('then').textContent='Rerouting to where you left the route. Your path is being recorded.';
 }
+function clearRR(){rrPath=null;if(rr){rr.setLatLngs([]);rrC.setLatLngs([])}}
 let wid=null;
 function startGPS(){if(!navigator.geolocation){onErr({code:0});return}
   if(wid!==null)navigator.geolocation.clearWatch(wid);
