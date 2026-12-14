@@ -55,9 +55,18 @@ body{display:block;height:100dvh;overflow:hidden}
 #eta{position:fixed;z-index:700;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 78px);background:#fff;border-radius:14px;padding:6px 14px;font:700 16px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap}
 #eta small{font-weight:500;color:#555}
 #rec,#status{top:auto;bottom:calc(env(safe-area-inset-bottom) + 122px)}
-#rec{left:8px}#status{left:auto;right:8px;max-width:60%}
+#rec{left:8px}#status{left:auto;right:8px;max-width:48%;font-size:13px}
 #ctr{bottom:calc(env(safe-area-inset-bottom) + 170px)}#bm{bottom:calc(env(safe-area-inset-bottom) + 170px)}#save{bottom:calc(env(safe-area-inset-bottom) + 226px)}
 #rec{cursor:pointer;padding:8px 12px;font-size:14px}#rec.paused{color:#555}
+#tp{position:fixed;z-index:900;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);max-height:70dvh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.4);padding:12px;font:15px system-ui}
+.tph{display:flex;justify-content:space-between;align-items:center;font-size:20px;margin-bottom:8px}
+#tp button{font:700 15px system-ui;min-height:44px;padding:0 12px;border-radius:10px;border:2px solid #111;background:#fff;color:#111}
+#tp .big{width:100%;margin-top:8px;background:#111;color:#fff}
+.tr{border-top:1px solid #ddd;padding:8px 0}.tr .nm{font-weight:700}.tr .meta{color:#555;font-size:13px;margin-bottom:6px}
+.tr .bt{display:flex;flex-wrap:wrap;gap:6px}.tr.act{background:#eef6ff}#tp .del.arm{background:#c00;color:#fff;border-color:#c00}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+#rid{position:fixed;z-index:700;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 112px);background:#30d158;color:#fff;border-radius:12px;padding:3px 10px;font:700 13px system-ui}#rid:empty{display:none}
+#rec,#status{bottom:calc(env(safe-area-inset-bottom) + 146px) !important}#ctr,#bm{bottom:calc(env(safe-area-inset-bottom) + 196px) !important}#save{bottom:calc(env(safe-area-inset-bottom) + 252px) !important}
 </style>
 </head>
 <body>
@@ -68,13 +77,14 @@ body{display:block;height:100dvh;overflow:hidden}
   <div id="side" class="ride">–</div>
   <div id="then"></div>
 </section>
-<div id="wrap"><div id="map" role="region" aria-label="Loop map"></div><div id="status">GPS: starting…</div><div id="rec">● REC 0 pts</div><button id="ctr" aria-label="Recenter">◎ Recenter</button><button id="bm" aria-label="Switch map or satellite">Sat</button><button id="save" aria-label="Save track">Save track</button></div>
-<div id="eta">–</div>
+<div id="wrap"><div id="map" role="region" aria-label="Loop map"></div><div id="status">GPS: starting…</div><div id="rec">● REC 0 pts</div><button id="ctr" aria-label="Recenter">◎ Recenter</button><button id="bm" aria-label="Switch map or satellite">Sat</button><button id="save" aria-label="Tracks">Tracks</button></div>
+<div id="eta">–</div><div id="rid"></div>
 <nav id="bar">
   <select id="loop" aria-label="Loop"></select>
   <button id="back" aria-label="Previous step">◀ Back</button>
   <button id="next" class="next" aria-label="Next step">Next ▶</button>
 </nav>
+<div id="tp" hidden><div class="tph"><b>Tracks</b><button id="tpx" aria-label="Close">Done</button></div><div id="tpl"></div><button id="tpn" class="big">+ Start a new track</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
@@ -123,7 +133,7 @@ function draw(){
   const e1=n?n.i:L.line.length-1, n2=L.steps[step+2], e2=n2?n2.i:L.line.length-1;
   const cur=Math.max(s.i,Math.min(idx,e1));
   done.setLatLngs(L.line.slice(0,cur+1));
-  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>left · about ${mins} min · ${L.id} · v6</small>`;}
+  {const left=cum[cum.length-1]-cum[cur];const mins=Math.round(left/(10*5280/60));$('eta').innerHTML=`${(left/5280).toFixed(1)} mi <small>left · about ${mins} min · ${L.id} · v7</small>`;}
   aheadC.setLatLngs(L.line.slice(e1,e2+1));ahead.setLatLngs(L.line.slice(e1,e2+1));
   hlC.setLatLngs(L.line.slice(cur,e1+1));hl.setLatLngs(L.line.slice(cur,e1+1));
   hl.setStyle({color:s.film?'#0a84ff':'#5e5ce6'});
@@ -131,13 +141,14 @@ function draw(){
   let acc=0;for(let i=cur+1;i<=e2;i++){acc+=ftDist(L.line[i-1],L.line[i]);if(acc>=120){acc=0;const b=bear(L.line[i-1],L.line[i]);
     window.L.marker(L.line[i],{interactive:false,keyboard:false,icon:window.L.divIcon({className:'ar',html:`<svg viewBox="0 0 20 20" style="transform:translate(-50%,-50%) rotate(${b}deg)"><path d="M10 3l6 12-6-3-6 3z" fill="#fff"/></svg>`,iconSize:[0,0]})}).addTo(arrows)}}
 }
-let hl,hlC,ahead,aheadC,done,arrows;
+let hl,hlC,ahead,aheadC,done,arrows,ridL,ridden=null;
 function load(k){
   L=LOOPS[k];step=0;idx=0;lastOn=0;rr=null;rrPath=null;layer.clearLayers();
   cum=[0];for(let i=1;i<L.line.length;i++)cum.push(cum[i-1]+ftDist(L.line[i-1],L.line[i]));
     L.steps.forEach((s,j)=>{const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;
     window.L.polyline(L.line.slice(s.i,e+1),{color:s.film?'#d7261e':'#6b6b6b',weight:s.film?4:2,opacity:.45,renderer:ren}).addTo(layer)});
   done=window.L.polyline([],{color:'#8e8e93',weight:6,opacity:.8,renderer:ren}).addTo(layer);
+  ridL=window.L.polyline([],{color:'#30d158',weight:8,opacity:.95,renderer:ren}).addTo(layer);ridden=null;setTimeout(paintRidden,300);
   aheadC=window.L.polyline([],{color:'#fff',weight:13,opacity:.9,renderer:ren}).addTo(layer);
   ahead=window.L.polyline([],{color:'#64a8ff',weight:8,opacity:.95,renderer:ren}).addTo(layer);
   hlC=window.L.polyline([],{color:'#fff',weight:16,renderer:ren}).addTo(layer);
@@ -150,16 +161,12 @@ function load(k){
 function setStep(k){clearRR();step=Math.max(0,Math.min(L.steps.length-1,k));idx=L.steps[step].i;draw();
   if(!me)map.panTo(L.steps[step].at);}
 $('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');map.setView(me||L.steps[step].at,Math.max(map.getZoom(),17))};
-$('save').onclick=()=>{flush(true);const all=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_')){const o=JSON.parse(localStorage.getItem(k));all.push(...o.pts)}}}catch(e){}
- all.sort((a,b)=>a[3]-b[3]);const g='<?xml version="1.0"?><gpx version="1.1" creator="ride"><trk><name>Ride '+SID+'</name><trkseg>'+all.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"><time>${new Date(p[3]).toISOString()}</time><desc>${p[4]} step ${p[5]} acc ${p[2]}m</desc></trkpt>`).join('')+'</trkseg></trk></gpx>';
- const f=new File([g],'santa-paula-ride-'+SID.slice(0,10)+'.gpx',{type:'application/gpx+xml'});
- if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}};
 $('bm').onclick=()=>{if(BASES)swapBase()};
 $('next').onclick=()=>setStep(step+1);
 $('back').onclick=()=>setStep(step-1);
 $('loop').onchange=e=>load(+e.target.value);
 let offSince=0,lastQ=null,heading=null;
-const SID=new Date().toISOString().replace(/[:.]/g,'-');
+let SID=new Date().toISOString().replace(/[:.]/g,'-');
 let buf=[],chunk=0,saved=0,db=null,lastRec=0;
 (async()=>{try{if(window.claude&&claude.use){db=await claude.use('db')}}catch(e){db=null}})();
 function bear(a,b){const y=(b[1]-a[1])*Math.cos(a[0]*DEG),x=b[0]-a[0];return (Math.atan2(y,x)/DEG+360)%360}
@@ -244,13 +251,61 @@ let recOn=true,nPts=0;try{recOn=localStorage.getItem('sp_rec')!=='0'}catch(e){}
 function showRec(){const r=$('rec');r.textContent=recOn?`● REC ${nPts} pts · tap to pause`:'❚❚ Paused · tap to record';r.classList.toggle('paused',!recOn)}
 $('rec').onclick=()=>{recOn=!recOn;try{localStorage.setItem('sp_rec',recOn?'1':'0')}catch(e){};if(!recOn)flush(true);showRec()};
 showRec();
+const TC=['#bf5af2','#ff9f0a','#30d158','#ff375f','#64d2ff','#ac8e68'];
+let tlay={},tvis={};try{tvis=JSON.parse(localStorage.getItem('sp_tvis')||'{}')}catch(e){}
+function tracks(){const T={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('sp_track_'))continue;
+  const r=k.slice(9),u=r.lastIndexOf('_'),sid=r.slice(0,u),c=+r.slice(u+1);const o=JSON.parse(localStorage.getItem(k));
+  (T[sid]=T[sid]||{sid,ch:[],pts:[],loops:new Set()}).ch.push(c);T[sid].pts.push(...o.pts);if(o.loop)T[sid].loops.add(o.loop)}}catch(e){}
+  if(buf.length){(T[SID]=T[SID]||{sid:SID,ch:[],pts:[],loops:new Set()}).pts.push(...buf)}
+  return Object.values(T).map(t=>(t.pts.sort((a,b)=>a[3]-b[3]),t)).sort((a,b)=>b.sid.localeCompare(a.sid))}
+function tname(sid){const d=new Date(sid.replace(/T(\d+)-(\d+)-(\d+)-(\d+)Z/,'T$1:$2:$3.$4Z'));return isNaN(d)?sid:d.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+function tlen(p){let d=0;for(let i=1;i<p.length;i++)d+=ftDist(p[i-1],p[i]);return d}
+function drawTracks(){const T=tracks();T.forEach((t,n)=>{const col=TC[n%TC.length];
+  if(tlay[t.sid]){map.removeLayer(tlay[t.sid]);delete tlay[t.sid]}
+  if(tvis[t.sid]&&t.sid!==SID)tlay[t.sid]=window.L.polyline(t.pts.map(p=>[p[0],p[1]]),{color:col,weight:4,opacity:.8,renderer:ren}).addTo(map)});return T}
+function gpx(t){return '<?xml version="1.0"?><gpx version="1.1" creator="ride"><trk><name>Ride '+t.sid+'</name><trkseg>'+t.pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"><time>${new Date(p[3]).toISOString()}</time><desc>${esc(p[4])} step ${p[5]} acc ${p[2]}m</desc></trkpt>`).join('')+'</trkseg></trk></gpx>'}
+function share(t){const f=new File([gpx(t)],'santa-paula-ride-'+t.sid.slice(0,16)+'.gpx',{type:'application/gpx+xml'});
+  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}}
+function panel(){flush(true);const T=drawTracks();
+  $('tpl').innerHTML=T.length?T.map((t,n)=>`<div class="tr${t.sid===SID?' act':''}" data-s="${esc(t.sid)}"><div class="nm"><span class="sw" style="background:${t.sid===SID?'#0a84ff':TC[n%TC.length]}"></span>${esc(tname(t.sid))}${t.sid===SID?' · recording here':''}</div>
+   <div class="meta">${t.pts.length} pts · ${(tlen(t.pts)/5280).toFixed(1)} mi · ${esc([...t.loops].join(', ')||'no loop')}</div>
+   <div class="bt">${t.sid===SID?'':`<button data-a="add">Add to this</button><button data-a="vis">${tvis[t.sid]?'Hide':'Show'}</button>`}<button data-a="sav">Save / send</button><button data-a="del" class="del">Delete</button></div></div>`).join(''):'<p>No tracks yet.</p>';
+  $('tp').hidden=false}
+$('tpl').onclick=e=>{const b=e.target.closest('button');if(!b)return;const sid=b.closest('.tr').dataset.s,a=b.dataset.a;const t=tracks().find(x=>x.sid===sid);
+  if(a==='vis'){tvis[sid]=!tvis[sid];try{localStorage.setItem('sp_tvis',JSON.stringify(tvis))}catch(e){};panel()}
+  else if(a==='sav'&&t)share(t);
+  else if(a==='add'){flush(true);SID=sid;chunk=t?Math.max(-1,...t.ch)+1:0;nPts=t?t.pts.length:0;if(trail)trail.setLatLngs(t?t.pts.map(p=>[p[0],p[1]]):[]);showRec();panel()}
+  else if(a==='del'){if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to delete';setTimeout(()=>{b.classList.remove('arm');b.textContent='Delete'},4000);return}
+    try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'+sid+'_'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k))}catch(e){}
+    if(sid===SID){buf=[];nPts=0;chunk=0;if(trail)trail.setLatLngs([]);showRec()}
+    delete tvis[sid];if(tlay[sid]){map.removeLayer(tlay[sid]);delete tlay[sid]}panel()}};
+$('save').onclick=panel;$('tpx').onclick=()=>{$('tp').hidden=true;paintRidden()};
+$('tpn').onclick=()=>{flush(true);SID=new Date().toISOString().replace(/[:.]/g,'-');chunk=0;nPts=0;buf=[];if(trail)trail.setLatLngs([]);showRec();panel()};
+setTimeout(drawTracks,1500);
+function paintRidden(){if(!L||!ridL)return;
+  const pts=[];for(const t of tracks())pts.push(...t.pts);
+  const C=0.0004,grid=new Map();for(const p of pts){const k=Math.floor(p[0]/C)+','+Math.floor(p[1]/C);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
+  const near=q=>{const a=Math.floor(q[0]/C),b=Math.floor(q[1]/C),o=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const g=grid.get((a+i)+','+(b+j));if(g)o.push(...g)}return o};
+  const R=new Uint8Array(L.line.length);const cs=Math.cos(L.line[0][0]*DEG)*364320;
+  L.steps.forEach((s,j)=>{const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;
+    const f0=L.line[s.i],f1=L.line[Math.min(s.i+1,e)];const r0=[(f1[1]-f0[1])*cs,(f1[0]-f0[0])*364320];
+    for(let k=s.i;k<=e;k++){const a=L.line[Math.max(k-1,s.i)],b=L.line[Math.min(k+1,e)];let tx=(b[1]-a[1])*cs,ty=(b[0]-a[0])*364320;const n=Math.hypot(tx,ty)||1;tx/=n;ty/=n;
+      let want=s.side==='LEFT'?1:-1;if(s.u&&(tx*r0[0]+ty*r0[1])<0)want=-want;
+      for(const p of near(L.line[k])){const vx=(p[1]-L.line[k][1])*cs,vy=(p[0]-L.line[k][0])*364320;const al=vx*tx+vy*ty,cr=tx*vy-ty*vx;
+        if(Math.abs(al)>45||Math.abs(cr)>75)continue;
+        if(!s.film||cr*want>0){R[k]=1;break}}}});
+  const segs=[];let cur=null;for(let k=0;k<R.length;k++){if(R[k]){if(!cur){cur=[];segs.push(cur);if(k)cur.push(L.line[k-1])}cur.push(L.line[k])}else cur=null}
+  ridden=R;ridL.setLatLngs(segs);
+  let tot=0,got=0;L.steps.forEach((s,j)=>{if(!s.film)return;const e=L.steps[j+1]?L.steps[j+1].i:L.line.length-1;for(let k=s.i+1;k<=e;k++){const d=ftDist(L.line[k-1],L.line[k]);tot+=d;if(R[k]&&R[k-1])got+=d}});
+  $('rid').textContent=tot?`${Math.round(100*got/tot)}% of filming ridden`:'';}
+setInterval(paintRidden,15000);
 let wid=null;
 function startGPS(){if(!navigator.geolocation){onErr({code:0});return}
   if(wid!==null)navigator.geolocation.clearWatch(wid);
   $('status').textContent='GPS: starting…';
   wid=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000});}
 function onErr(e){const c=e&&e.code;const st=$('status');
-  if(c===1){st.innerHTML='Location blocked. iPhone Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using. <b>Tap here to retry</b>'}
+  if(c===1){st.innerHTML='Location blocked · <b>tap to retry</b>';$('then').textContent='Turn on location: Settings → Privacy & Security → Location Services → Safari Websites → While Using, Precise on.'}
   else if(c===2||c===3){st.innerHTML='No GPS fix yet. <b>Tap to retry</b>';setTimeout(startGPS,5000)}
   else st.textContent='This browser has no GPS: tap Next at each turn';}
 $('status').onclick=startGPS;
