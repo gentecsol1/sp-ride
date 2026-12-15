@@ -467,22 +467,24 @@ function beginGuide(mode){
   if(mode==='nearest'){
     const h=matchPath(path,me,0,path.length,null,gpsCourse)
     start=h.d
-    if(start<65||path.length-start<65)start=0
+    if(start<65||(!library[imported.id].open&&path.length-start<65))start=0
   }else if(mode==='resume')start=Math.max(0,marks[imported.i].at-35)
+  const open=library[imported.id].open
   let ordered=marks
-  if(start>0){
+  if(start>0&&!open){
     ordered=marks.map(m=>({...m,at:m.at-start+(m.at<start-10?path.length:0)})).sort((a,b)=>a.at-b.at)
     const first=position(path,start)
     const j=path.at.findIndex(x=>x>=start)
     const rotated=pathData([first,...path.line.slice(j),...path.line.slice(1,j),first])
     Object.assign(path,rotated)
   }
-  guide={mode,origin:start,car,main:tracker(path),ordered,said:new Set(),lastSide:'',lastVoice:0,connector:null,busy:false,retry:0}
+  const joinPoint=open?position(path,start):path.line[0]
+  guide={mode,origin:open?0:start,car,main:tracker(path,open?start:0),ordered,said:new Set(),lastSide:'',lastVoice:0,connector:null,busy:false,retry:0}
   $('go').textContent='Stop';$('go').classList.add('stop')
-  preparePasses(guide,start);follow=true;$('ctr').classList.remove('on');map.setView(me,18)
-  if(mode==='car')speak('Returning to parking');else if(library[imported.id].plan.walk)speak('Walk on sidewalks. Check signs and crossings.');else if(ft(me,path.line[0])>85)speak('Joining the loop')
+  preparePasses(guide,open?0:start);follow=true;$('ctr').classList.remove('on');map.setView(me,18)
+  if(mode==='car')speak('Returning to parking');else if(open&&mode==='first')speak('Walk eastbound on East Ventura. Check the crossing at Palm.');else if(library[imported.id].plan.walk)speak('Walk on sidewalks. Check signs and crossings.');else if(ft(me,path.line[0])>85)speak('Joining the loop')
   if(mode==='car')connectTo(car,'Parking')
-  else if(ft(me,path.line[0])>85)connectTo(path.line[0],'Join loop')
+  else if(ft(me,joinPoint)>85)connectTo(joinPoint,open?'Join route':'Join loop')
   else guideTick()
 }
 async function connectTo(dest,label){
@@ -586,8 +588,8 @@ function loopCue(g,m,q,now){
   const check=next?.end!=null
   const kind=next?.kind||'flag'
   const after=next&&g.passes.find(x=>Math.abs(x.start-next.at)<32)
-  const action=check?'Check crossing':kind==='return'?'Return on the same sidewalk when safe':next?'Turn '+kind+(after?' onto '+after.street:''):'Finish loop'
-  let line=focus?(p?'Film ':'Next · ')+sidewalk(focus):'Return to start'
+  const action=check?'Check crossing':kind==='return'?'Return on the same sidewalk when safe':next?'Turn '+kind+(after?' onto '+after.street:''):'Finish route'
+  let line=focus?(p?'Film ':'Next · ')+sidewalk(focus):'Continue to parking'
   let info=focus?focus.street+' · '+(p?fmt(Math.max(10,p.end-d))+' remaining':fmt(focus.start-d)+' ahead'):'Follow the marked route'
   if(p)info+=' · '+stopLabel(imported.stops[i]).title
   if(walk){
@@ -651,8 +653,8 @@ function guideTick(q=me,course=gpsCourse){
   const left=route.length-m.d
   if(g.connector&&left<20&&ft(me,g.dest)>65){if(now>=g.retry)connectTo(g.dest,g.label);return}
   if(!g.connector&&left<15&&ft(q,route.line.at(-1))<65){
-    banner(g.preview?'Preview complete':'Loop complete',g.preview?'Tap Stop to exit':'Check footage before closing points','Ride tools · Return to parking','flag')
-    announce('finish','End of the planned loop');return
+    banner(g.preview?'Preview complete':'Route complete',g.preview?'Tap Stop to exit':'Check footage before closing points','Ride tools · Return to parking','flag')
+    announce('finish','End of the planned route');return
   }
   let note=g.connector?g.label+' · walking directions':''
   if(!g.connector){highlight(g,route,m.d);loopCue(g,m,q,now);return}
@@ -758,9 +760,9 @@ function historyPoints(record){
 function fieldMenu(){
   const menus=$('loop')
   menus.innerHTML=''
-  for(const name of ['Core T','Core R','Core P','Expanded','Previous R','Original map']){
+  for(const name of ['Today','Core T','Core R','Core P','Expanded','Previous R','Original map']){
     const group=document.createElement('optgroup')
-    group.label=name==='Core T'?'With traffic · remaining stops':name==='Previous R'?'Previous combined rides · saved progress':name==='Core R'?'Archive · original combined rides':name==='Core P'?'Archive · individual rides':name
+    group.label=name==='Today'?'Route 1 · alternate start':name==='Core T'?'With traffic · remaining stops':name==='Previous R'?'Previous combined rides · saved progress':name==='Core R'?'Archive · original combined rides':name==='Core P'?'Archive · individual rides':name
     if(name==='Original map'){
       group.append(new Option('All areas','-1'))
       D.loops.forEach((p,i)=>group.append(new Option('Map '+p.id,String(i))))
@@ -780,7 +782,7 @@ function fieldMenu(){
 }
 async function loadField(){
   try{
-    const r=await fetch('field-v7.enc',{cache:'no-cache'})
+    const r=await fetch('field-v8.enc',{cache:'no-cache'})
     if(!r.ok)throw Error()
     const b=new Uint8Array(await r.arrayBuffer())
     const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},AKEY,b.slice(12))
@@ -866,7 +868,7 @@ function drawTrack(){areaHeading()
   })
   imported.ring=LL.circleMarker(stops[i].p,{radius:12,color:'#102d35',fill:false,weight:4,interactive:false,renderer:ren}).addTo(overlay)
   $('go').textContent=guide?'Stop':imported.id?'Start':i===stops.length-1?'End':'Next'
-  $('key').textContent=(imported.id?library[imported.id].miles+' mi · ':'')+(/^(Core |Previous R)/.test(imported.id)?'Core targets':'Red core · Orange extra')
+  $('key').textContent=(imported.id?library[imported.id].miles+' mi · ':'')+(/^(Core |Previous R|Today )/.test(imported.id)?'Core targets':'Red core · Orange extra')
   if(imported.id)$('key').textContent=library[imported.id].miles+' mi · Green = GPS pass'+(library[imported.id].plan.walk?' · Amber = dead end':'')
   trackInfo()
 }
@@ -912,7 +914,7 @@ function trackTools(){
 let showTr=false;let trLayer=null;
 function myTracks(){const P=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'))P.push(JSON.parse(localStorage.getItem(k)).pts)}}catch(e){}return P.map(p=>p.map(x=>[x[0],x[1]]))}
 function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><small>SANTA PAULA</small><h2>Ride tools</h2></div><button id="dismiss" aria-label="Close">×</button></div>
-  ${imported?.id?`<div id="geo"><b>${esc(library[imported.id].name)}</b><br>${/^Core [RT]/.test(imported.id)?library[imported.id].points+' targets · '+(Number(imported.id.slice(6))<=3?'Day 1':'Day 2')+'<br>':''}${library[imported.id].plan.walk?'Sidewalk labels follow adjacent traffic. Walk sidewalks. Amber dashes mark dead-end sections with an opposing leg. '+library[imported.id].omitted+' likely GPS passes set aside. Footage unverified.<br>':''}Park and return at ${esc(library[imported.id].parking)}.<br>First filming street · ${esc(library[imported.id].first)}<br>Last filming street · ${esc(library[imported.id].last)}<br><br>Follow one highlighted sidewalk at a time. Crossings and sidewalk paths are estimates. Confirm access on site.</div>
+  ${imported?.id?`<div id="geo"><b>${esc(library[imported.id].name)}</b><br>${/^Core [RT]/.test(imported.id)?library[imported.id].points+' targets · '+(Number(imported.id.slice(6))<=3?'Day 1':'Day 2')+'<br>':''}${library[imported.id].plan.walk?'Sidewalk labels follow adjacent traffic. Walk sidewalks. Amber dashes mark dead-end sections with an opposing leg. '+library[imported.id].omitted+' likely GPS passes set aside. Footage unverified.<br>':''}${library[imported.id].open?'Same stops as T1. Start on eastbound E Ventura near Palm. Finish at':'Park and return at'} ${esc(library[imported.id].parking)}.<br>First filming street · ${esc(library[imported.id].first)}<br>Last filming street · ${esc(library[imported.id].last)}<br><br>Follow one highlighted sidewalk at a time. Crossings and sidewalk paths are estimates. Confirm access on site.</div>
   <button id="guide_nearest" class="dark">Start from nearest stretch</button>
   <div class="pair"><button id="guide_resume">From selected stop</button><button id="guide_first">From beginning</button></div>
   <div class="pair"><button id="guide_car">Return to parking</button><button id="voice">${voiceOn?'Voice on':'Voice off'}</button></div>
@@ -924,7 +926,7 @@ function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><sma
   ${!library?'<button id="retryField">Retry built-in routes</button>':''}
   <input id="file" type="file" accept=".gpx,application/gpx+xml" hidden>
   <button id="import">Open another GPX file</button><div id="msg" role="alert"></div>
-  <small>Use T1–T5 for the remaining stops. R and P keep their earlier directions and saved progress. Check posted signs and crossings. Walk on sidewalks. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
+  <small>Today 1 replaces T1 from E Ventura to Main & 7th. Use T2–T5 next. R and P keep their earlier directions and saved progress. Check posted signs and crossings. Walk on sidewalks. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
   ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Original map</button>':''}
   <button id="history">Ride history</button>
 
@@ -980,7 +982,7 @@ function navTick(){if(!nav||!D)return;
   showDir()}
 $('go').onclick=()=>{
   if(guide){stopGuide();return}
-  if(imported?.id){beginGuide('nearest');return}
+  if(imported?.id){beginGuide(library[imported.id].open?'first':'nearest');return}
   if(imported){if(imported.i+1>=imported.stops.length){panel();return}imported.i++;drawTrack();return}
   nav=!nav;$('go').textContent=nav?'Stop':'Go';$('go').classList.toggle('stop',nav);
   if(nav){if(!me){nav=false;$('go').classList.remove('stop');$('go').textContent='Go';$('ntx').textContent='Waiting for GPS…';return}follow=true;$('ctr').classList.remove('on');tgt=null;navTick()}
