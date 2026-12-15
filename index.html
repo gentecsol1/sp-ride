@@ -243,6 +243,8 @@ function position(path,d){
 }
 // Fit waypoint order globally so a shared intersection cannot reorder the stops.
 function indexStops(path,stops){
+  const data=library[imported.id]?.plan
+  if(data)return data.marks.map((x,i)=>({i,at:x*path.length/data.length}))
   let prev=new Float64Array(path.line.length),links=[]
   for(const stop of stops){
     const row=new Int32Array(prev.length),next=new Float64Array(prev.length)
@@ -305,7 +307,7 @@ try{voiceOn=localStorage.getItem('sp_voice')!=='0'}catch{}
 const guideLayer=LL.layerGroup().addTo(map)
 function speak(text){
   if(!voiceOn||!window.speechSynthesis)return
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';speechSynthesis.speak(u)}catch{}
+  try{const u=new SpeechSynthesisUtterance(text);u.lang='en-US';speechSynthesis.speak(u)}catch{}
 }
 function announce(key,text){
   if(!guide||guide.said.has(key))return
@@ -326,25 +328,29 @@ function previewRide(){
   const path=pathData(imported.lines[0])
   guide={mode:'preview',preview:true,originalIndex:imported.i,wasFollowing:follow,
     main:tracker(path),ordered:indexStops(path,imported.stops),said:new Set(),lastSide:'',lastVoice:0,retry:Infinity}
-  follow=false;flush(true)
+  preparePasses(guide);follow=false;flush(true)
   $('go').textContent='Stop';$('go').classList.add('stop')
   $('rec').textContent='Preview · not recording'
   $('gps').textContent='Simulated GPS'
   const dot=LL.circleMarker(path.line[0],{radius:10,color:'#fff',weight:3,fillColor:'#0865ee',fillOpacity:1,interactive:false}).addTo(guideLayer)
-  let d=0
+  let d=0,last=-10
   function frame(){
     if(!guide?.preview)return
     const q=position(path,d)
     dot.setLatLng(q)
-    map.setView(q,18,{animate:false})
-    guideTick(q,bear(q,position(path,d+6)))
-    $('ntx').innerHTML='Preview · '+esc(imported.id)+'<small>'+esc(imported.stops[imported.i].name)+' · simulated ride</small>'
+    if(!d)map.setView(q,18,{animate:false})
+    else map.panTo(q,{animate:false})
+    if(d-last>=5||d>=path.length){
+      guide.main.d=d;last=d
+      guideTick(q,bear(q,position(path,d+6)))
+    }
+
     $('narr').style.visibility='hidden'
     if(d>=path.length){clearInterval(demoTimer);return}
-    d=Math.min(path.length,d+12)
+    d=Math.min(path.length,d+1.5)
   }
   frame()
-  demoTimer=setInterval(frame,650)
+  demoTimer=setInterval(frame,85)
 }
 
 function stopGuide(){
@@ -387,8 +393,8 @@ function beginGuide(mode){
   }
   guide={mode,car,main:tracker(path),ordered,said:new Set(),lastSide:'',lastVoice:0,connector:null,busy:false,retry:0}
   $('go').textContent='Stop';$('go').classList.add('stop')
-  follow=true;$('ctr').classList.remove('on');map.setView(me,18)
-  speak(mode==='car'?'Returning to parking':'Loop guidance on')
+  preparePasses(guide,start);follow=true;$('ctr').classList.remove('on');map.setView(me,18)
+  if(mode==='car')speak('Returning to parking');else if(ft(me,path.line[0])>85)speak('Joining the loop')
   if(mode==='car')connectTo(car,'Parking')
   else if(ft(me,path.line[0])>85)connectTo(path.line[0],'Join loop')
   else guideTick()
@@ -438,6 +444,76 @@ function highlight(g,path,d){
   if(g.trace)g.trace.setLatLngs(line)
   else g.trace=LL.polyline(line,{color:'#083630',weight:7,opacity:.85,dashArray:'12 8',interactive:false}).addTo(guideLayer)
 }
+function preparePasses(g,start=0){
+  const data=library[imported.id].plan,L=g.main.path.length,k=L/data.length
+  g.passes=[];g.checks=[]
+  for(const shift of [-start,L-start]){
+    for(const p of data.passes){
+      const a=Math.max(0,p.start*k+shift),b=Math.min(L,p.end*k+shift)
+      if(b-a<.5)continue
+      const last=g.passes.at(-1)
+      if(last&&last.side===p.side&&last.street===p.street&&a-last.end<3){
+        last.end=b;last.last=p.last
+      }else g.passes.push({...p,start:a,end:b})
+    }
+    for(const [a,b] of data.crossings){
+      const from=a*k+shift,to=b*k+shift
+      if(to>0&&from<L)g.checks.push({at:Math.max(0,from),end:to,kind:'flag',text:'Check crossing'})
+    }
+  }
+  g.main.path.turns=g.main.path.turns.filter(t=>!g.checks.some(c=>t.at>=c.at-24&&t.at<=c.end+24))
+  for(const c of g.checks){
+    const p=g.passes.find(p=>p.start>=c.at&&p.start<c.end+45)
+    if(p)c.after=p
+  }
+  g.main.path.turns.push(...g.checks)
+  g.main.path.turns.sort((a,b)=>a.at-b.at)
+}
+function loopCue(g,m,q,now){
+  const d=m.d,path=m.path,left=path.length-d
+  const p=g.passes.find(x=>d>=x.start&&d<x.end)
+  const upcoming=g.passes.find(x=>x.start>d)
+  const next=path.turns.find(t=>(t.end||t.at)>d-3)
+  const to=next?Math.max(0,next.at-d):left
+  const mark=g.ordered.find(x=>x.at>=d-8&&(!p||x.i>=p.first&&x.i<=p.last))
+  const i=mark?.i??p?.last??imported.i
+  if(i!==imported.i){
+    imported.i=i
+    imported.ring.setLatLng(imported.stops[i].p)
+    if(!g.preview)try{localStorage.setItem('sp_stop_v2_'+imported.id,i)}catch{}
+  }
+  const focus=p||upcoming
+  const label=x=>x.side+' sidewalk of '+x.street
+  const spoken=x=>'Film the '+label(x)+'.'
+  const check=next?.end!=null
+  const kind=next?.kind||'flag'
+  const after=next&&g.passes.find(x=>Math.abs(x.start-next.at)<32)
+  const action=check?'Check crossing':kind==='return'?'Return along this sidewalk':next?'Turn '+kind+(after?' onto '+after.street:''):'Finish loop'
+  let line=focus?(p?'Film ':'Next · ')+focus.side+' sidewalk':'Return to start'
+  let info=focus?focus.street+' · '+(p?fmt(Math.max(10,p.end-d))+' remaining':fmt(focus.start-d)+' ahead'):'Follow the marked route'
+  if(p)info+=' · #'+imported.stops[i].name.split('#').pop()
+  if(check&&to<30){line='Check the crossing';info=next.after?'Next · '+label(next.after):'Confirm access before continuing'}
+  $('ntx').innerHTML=esc(line)+'<small>'+esc(info)+'</small>'
+  $('narr').style.visibility='hidden'
+  const note=(g.preview?'Preview · ':'')+imported.id+' · '+fmt(left)+' left'
+  banner(to<20?'Ahead':fmt(to),action,note,kind)
+  const say=(key,text)=>{
+    if(g.said.has(key)||now-g.lastVoice<3900||window.speechSynthesis?.speaking)return false
+    g.said.add(key);speak(text);g.lastVoice=now;return true
+  }
+  const key='turn'+next?.at
+  if(next&&to<=75){
+    if(!g.said.has(key)){
+      const text=check?'Check for a safe crossing.':action+'.'
+      if(say(key,text))g.said.add(key+'early')
+    }
+  }else if(p&&!g.said.has('film'+p.start)){
+    say('film'+p.start,spoken(p))
+  }else if(next&&to<=220&&to>165&&!check&&!g.said.has(key)){
+    say(key+'early','In '+Math.round(to/10)*10+' feet, '+action+'.')
+  }
+}
+
 function guideTick(q=me,course=gpsCourse){
   const g=guide
   if(!g)return
@@ -454,7 +530,7 @@ function guideTick(q=me,course=gpsCourse){
     }
   }
   const m=g.connector||g.main,route=m.path
-  const state=advance(m,q,g.preview?3:accuracyNow,course,now)
+  const state=g.preview?'ok':advance(m,q,accuracyNow,course,now)
   if(state==='lost'){
     if(now>=g.retry)connectTo(g.dest||position(route,m.d),g.label&&g.dest?g.label:'Rejoin loop')
     return
@@ -463,33 +539,12 @@ function guideTick(q=me,course=gpsCourse){
   const next=route.turns.find(t=>t.at>m.d-6)
   const left=route.length-m.d
   if(g.connector&&left<20&&ft(me,g.dest)>65){if(now>=g.retry)connectTo(g.dest,g.label);return}
-  if(!g.connector&&left<35&&ft(q,route.line.at(-1))<65){
+  if(!g.connector&&left<15&&ft(q,route.line.at(-1))<65){
     banner(g.preview?'Preview complete':'Loop complete',g.preview?'Tap Stop to exit':'Check footage before closing points','Ride tools · Return to parking','flag')
     announce('finish','End of the planned loop');return
   }
   let note=g.connector?g.label+' · walking directions':''
-  let hint=''
-  if(!g.connector){
-    highlight(g,route,m.d)
-    const mark=g.ordered.find(x=>x.at>=m.d-20)||g.ordered.at(-1)
-    if(mark.i!==imported.i){
-      imported.i=mark.i;drawTrack();$('go').textContent='Stop'
-    }
-    const {street,side}=targetLabel(mark.i)
-    const key=street+' '+side
-    const sideChange=g.side&&side&&g.side!==side
-    if(mark.at-m.d<115&&key!==g.lastSide){
-      g.lastSide=key;g.side=side
-      if(sideChange)g.warnUntil=m.d+110
-      g.pending=sideChange?'Filming side changes. Check the crossing.':side?'Film the '+side+' side of '+street:'Film '+street
-    }
-    hint=side?'Film '+side+' side · '+street:street
-    if(g.warnUntil>m.d)hint='Side changed · check crossing'
-    note=hint
-    if(g.pending&&(!next||next.at-m.d>135)&&now-g.lastVoice>6500){
-      speak(g.pending);g.pending='';g.lastVoice=now
-    }
-  }
+  if(!g.connector){highlight(g,route,m.d);loopCue(g,m,q,now);return}
   const dist=next?Math.max(0,next.at-m.d):left
   let text=next?.text||(next?(next.kind==='return'?'Return along this block':'Turn '+next.kind):(g.connector?g.label:'Finish loop'))
   const kind=next?.kind||'flag'
@@ -498,7 +553,7 @@ function guideTick(q=me,course=gpsCourse){
     const key=(g.connector?'link'+g.serial:'main')+next.at
     if(close)g.said.add(key+'early')
     const stage=key+(close?'near':'early')
-    if(!g.said.has(stage)){
+    if(!g.said.has(stage)&&now-g.lastVoice>3300&&!window.speechSynthesis?.speaking){
       announce(stage,(close?'':'In '+Math.round(dist/10)*10+' feet, ')+text)
       g.lastVoice=now
     }
@@ -574,13 +629,13 @@ function fieldMenu(){
 }
 async function loadField(){
   try{
-    const r=await fetch('field-v1.enc',{cache:'no-cache'})
+    const r=await fetch('field-v2.enc',{cache:'no-cache'})
     if(!r.ok)throw Error()
     const b=new Uint8Array(await r.arrayBuffer())
     const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},AKEY,b.slice(12))
     const routes=JSON.parse(new TextDecoder().decode(raw))
     for(const mode of ['Expanded','Core'])for(let i=1;i<=13;i++){
-      if(!routes[mode+' P'+i]?.xml)throw Error()
+      if(!routes[mode+' P'+i]?.plan?.passes?.length)throw Error()
     }
     library=routes
     fieldMenu()
@@ -610,7 +665,7 @@ function openTrack(text,id=null){
   if(id){
     rememberRoute(id)
     try{
-      const saved=localStorage.getItem('sp_stop_v1_'+id)
+      const saved=localStorage.getItem('sp_stop_v2_'+id)
       if(saved!==null&&stops[+saved])imported.i=+saved
     }catch{}
   }
@@ -622,6 +677,7 @@ function closestStop(){
   imported.i=a.reduce((n,s,j)=>ft(me,s.p)<ft(me,a[n].p)?j:n,0)
 }
 function trackInfo(){
+  if(guide&&!guide.connector&&!guide.dest)return
   const {stops,i}=imported,s=stops[i]
   $('sum').innerHTML='<b>Stop '+(i+1)+' / '+stops.length+'</b>'
   $('ntx').innerHTML=esc(s.name)+'<small>'+esc(s.desc)+(me?' · '+fmt(ft(me,s.p)):'')+'</small>'
@@ -629,7 +685,7 @@ function trackInfo(){
   if(me)$('narr').style.transform='rotate('+(bear(me,s.p)-mapRot)+'deg)'
 }
 function drawTrack(){
-  if(imported.id&&!guide?.preview)try{localStorage.setItem('sp_stop_v1_'+imported.id,imported.i)}catch{}
+  if(imported.id&&!guide?.preview)try{localStorage.setItem('sp_stop_v2_'+imported.id,imported.i)}catch{}
   overlay.clearLayers()
   const {lines,points,stops,i}=imported
   LL.polyline(lines,{color:'#fff',weight:9,renderer:ren}).addTo(overlay)
@@ -639,7 +695,7 @@ function drawTrack(){
     const m=LL.circleMarker(s.p,{radius:park?8:5,color:'white',weight:1.5,fillOpacity:1,fillColor:park?'#172d38':s.name.includes(' Z ')?'#ea8600':'#d7261e',renderer:ren}).addTo(overlay)
     if(!park)m.on('click',()=>{if(guide)return;imported.i=stops.indexOf(s);drawTrack()})
   })
-  LL.circleMarker(stops[i].p,{radius:12,color:'#102d35',fill:false,weight:4,interactive:false,renderer:ren}).addTo(overlay)
+  imported.ring=LL.circleMarker(stops[i].p,{radius:12,color:'#102d35',fill:false,weight:4,interactive:false,renderer:ren}).addTo(overlay)
   $('go').textContent=guide?'Stop':imported.id?'Start':i===stops.length-1?'End':'Next'
   $('key').textContent=(imported.id?library[imported.id].miles+' mi · ':'')+(imported.id?.startsWith('Core')?'Core targets':'Red core · Orange extra')
   trackInfo()
@@ -680,7 +736,7 @@ function trackTools(){
 let showTr=false;let trLayer=null;
 function myTracks(){const P=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'))P.push(JSON.parse(localStorage.getItem(k)).pts)}}catch(e){}return P.map(p=>p.map(x=>[x[0],x[1]]))}
 function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><small>SANTA PAULA</small><h2>Ride tools</h2></div><button id="dismiss" aria-label="Close">×</button></div>
-  ${imported?.id?`<div id="geo"><b>${esc(imported.id)} · Loop guidance</b><br>Start joins the nearest stretch. Follow the dark dashes. Check sidewalks and crossings on site. Filming sides refer to the camera view.</div>
+  ${imported?.id?`<div id="geo"><b>${esc(imported.id)} · Loop guidance</b><br>Follow one highlighted sidewalk at a time. Crossings and sidewalk paths are estimates. Confirm access on site.</div>
   <button id="guide_nearest" class="dark">Start from nearest stretch</button>
   <div class="pair"><button id="guide_resume">From selected stop</button><button id="guide_first">From beginning</button></div>
   <div class="pair"><button id="guide_car">Return to parking</button><button id="voice">${voiceOn?'Voice on':'Voice off'}</button></div>
