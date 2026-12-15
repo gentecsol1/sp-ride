@@ -107,11 +107,18 @@ button,select{touch-action:manipulation;cursor:pointer}
 @media(max-width:380px){#top select{width:127px;font-size:15px}#sum b{font-size:15px}}
 #dir.card{background:#103f43}#dir .s{color:#c5ffe2;font-size:15px;font-weight:650}
 #dir .i{line-height:1.2}#go.stop{background:#a32729}
+#top.named{display:grid;grid-template-columns:124px minmax(0,1fr);gap:7px 10px}
+#top.named select{grid-area:2/1;width:100%;font-size:15px;min-height:40px;padding:8px}
+#top.named>div{grid-area:2/2}
+#routeArea{grid-column:1/-1;font-size:17px;line-height:1.2;font-weight:750;overflow-wrap:anywhere}
+#top.named #sum b{font-size:15px}
+#top.named #key{font-size:11px;margin-top:2px}
+@media(max-height:510px){#routeArea{font-size:14px}#top.named{padding:7px}}
 </style>
 </head>
 <body>
 <div id="wrap"><div id="map"></div></div>
-<div id="top" class="card"><select id="loop" disabled aria-label="Area"></select>
+<div id="top" class="card"><select id="loop" disabled aria-label="Route and filming area"></select><span id="routeArea" hidden></span>
  <div><div id="sum">Loading…</div><div id="key"><span class="k" style="background:#d7261e"></span>to film<span class="k" style="background:#30d158"></span>done<span class="k" style="background:repeating-linear-gradient(90deg,#555 0 5px,transparent 5px 8px)"></span>suggested order</div></div></div>
 <div id="gps">GPS: starting…</div><div id="rec" hidden role="button" tabindex="0">Ready</div>
 <button id="cmp" class="btn" aria-label="North up or heading up"><svg viewBox="0 0 40 40"><path d="M20 4l7 16H13z" fill="#e5332a"/><path d="M20 36l-7-16h14z" fill="#8e8e93"/></svg></button>
@@ -157,7 +164,13 @@ const ptDone=(si,pi)=>D.st[si].done[pi]||DONE[si+'_'+pi];
 const stDone=si=>D.st[si].pts.every((_,pi)=>ptDone(si,pi));
 const gRoute=LL.layerGroup().addTo(map),gDone=LL.layerGroup().addTo(map),gRed=LL.layerGroup().addTo(map),gPts=LL.layerGroup().addTo(map),gMe=LL.layerGroup().addTo(map);
 const inView=si=>cur<0||D.st[si].loop===cur;
-function drawAll(){gRoute.clearLayers();gDone.clearLayers();gRed.clearLayers();gPts.clearLayers();
+function areaHeading(){
+  const r=library?.[imported?.id]
+  $('routeArea').hidden=!r
+  $('routeArea').textContent=r?.title||''
+  $('top').classList.toggle('named',!!r)
+}
+function drawAll(){areaHeading();gRoute.clearLayers();gDone.clearLayers();gRed.clearLayers();gPts.clearLayers();
   if(imported){$('loop').value=imported.id||'gpx';return drawTrack()}
   $('key').innerHTML='<span class="k" style="background:#ff675f"></span>To film <span class="k" style="background:#f6bd47"></span>GPS pass <span class="k" style="background:#30d158"></span>Reviewed';
   D.loops.forEach((l,k)=>{if(cur>=0&&k!==cur)return;
@@ -590,7 +603,7 @@ function historyView(){
     let distance=0
     for(let j=1;j<pts.length;j++)if(pts[j][3]-pts[j-1][3]<30000)distance+=ft(pts[j-1],pts[j])
     const el=document.createElement('article')
-    el.innerHTML='<b>'+esc(new Date(pts[0][3]).toLocaleString())+'</b><small>'+(distance/5280).toFixed(2)+' mi · '+pts.length+' fixes · '+esc([...new Set(pts.map(p=>p[4]))].join(', '))+'</small><button>View on map</button>'
+    el.innerHTML='<b>'+esc(new Date(pts[0][3]).toLocaleString())+'</b><small>'+(distance/5280).toFixed(2)+' mi · '+pts.length+' fixes · '+esc([...new Set(pts.map(p=>library?.[p[4]]?.name||p[4]))].join(', '))+'</small><button>View on map</button>'
     el.querySelector('button').onclick=()=>{
       if(trLayer)map.removeLayer(trLayer)
       showTr=true;trLayer=LL.polyline(pts.map(p=>p.slice(0,2)),{color:'#833de7',weight:5}).addTo(map)
@@ -619,7 +632,7 @@ function fieldMenu(){
       D.loops.forEach((p,i)=>group.append(new Option('Map '+p.id,String(i))))
     }else{
       for(const id of Object.keys(library).filter(id=>id.startsWith(name+' '))){
-        group.append(new Option(id,id))
+        group.append(new Option(library[id].name,id))
       }
     }
     menus.append(group)
@@ -629,13 +642,13 @@ function fieldMenu(){
 }
 async function loadField(){
   try{
-    const r=await fetch('field-v2.enc',{cache:'no-cache'})
+    const r=await fetch('field-v3.enc',{cache:'no-cache'})
     if(!r.ok)throw Error()
     const b=new Uint8Array(await r.arrayBuffer())
     const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},AKEY,b.slice(12))
     const routes=JSON.parse(new TextDecoder().decode(raw))
     for(const mode of ['Expanded','Core'])for(let i=1;i<=13;i++){
-      if(!routes[mode+' P'+i]?.plan?.passes?.length)throw Error()
+      if(!routes[mode+' P'+i]?.name||!routes[mode+' P'+i]?.plan?.passes?.length)throw Error()
     }
     library=routes
     fieldMenu()
@@ -684,7 +697,7 @@ function trackInfo(){
   $('narr').style.visibility=me?'':'hidden'
   if(me)$('narr').style.transform='rotate('+(bear(me,s.p)-mapRot)+'deg)'
 }
-function drawTrack(){
+function drawTrack(){areaHeading()
   if(imported.id&&!guide?.preview)try{localStorage.setItem('sp_stop_v2_'+imported.id,imported.i)}catch{}
   overlay.clearLayers()
   const {lines,points,stops,i}=imported
@@ -693,6 +706,7 @@ function drawTrack(){
   points.forEach(s=>{
     const park=/ park$/i.test(s.name)
     const m=LL.circleMarker(s.p,{radius:park?8:5,color:'white',weight:1.5,fillOpacity:1,fillColor:park?'#172d38':s.name.includes(' Z ')?'#ea8600':'#d7261e',renderer:ren}).addTo(overlay)
+    if(park&&imported.id)m.bindTooltip(esc(library[imported.id].parking))
     if(!park)m.on('click',()=>{if(guide)return;imported.i=stops.indexOf(s);drawTrack()})
   })
   imported.ring=LL.circleMarker(stops[i].p,{radius:12,color:'#102d35',fill:false,weight:4,interactive:false,renderer:ren}).addTo(overlay)
@@ -736,7 +750,7 @@ function trackTools(){
 let showTr=false;let trLayer=null;
 function myTracks(){const P=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'))P.push(JSON.parse(localStorage.getItem(k)).pts)}}catch(e){}return P.map(p=>p.map(x=>[x[0],x[1]]))}
 function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><small>SANTA PAULA</small><h2>Ride tools</h2></div><button id="dismiss" aria-label="Close">×</button></div>
-  ${imported?.id?`<div id="geo"><b>${esc(imported.id)} · Loop guidance</b><br>Follow one highlighted sidewalk at a time. Crossings and sidewalk paths are estimates. Confirm access on site.</div>
+  ${imported?.id?`<div id="geo"><b>${esc(library[imported.id].name)}</b><br>Park and return at ${esc(library[imported.id].parking)}.<br>First filming street · ${esc(library[imported.id].first)}<br>Last filming street · ${esc(library[imported.id].last)}<br><br>Follow one highlighted sidewalk at a time. Crossings and sidewalk paths are estimates. Confirm access on site.</div>
   <button id="guide_nearest" class="dark">Start from nearest stretch</button>
   <div class="pair"><button id="guide_resume">From selected stop</button><button id="guide_first">From beginning</button></div>
   <div class="pair"><button id="guide_car">Return to parking</button><button id="voice">${voiceOn?'Voice on':'Voice off'}</button></div>
