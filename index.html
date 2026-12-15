@@ -480,7 +480,7 @@ function beginGuide(mode){
   guide={mode,origin:start,car,main:tracker(path),ordered,said:new Set(),lastSide:'',lastVoice:0,connector:null,busy:false,retry:0}
   $('go').textContent='Stop';$('go').classList.add('stop')
   preparePasses(guide,start);follow=true;$('ctr').classList.remove('on');map.setView(me,18)
-  if(mode==='car')speak('Returning to parking');else if(ft(me,path.line[0])>85)speak('Joining the loop')
+  if(mode==='car')speak('Returning to parking');else if(library[imported.id].plan.walk)speak('Walk on sidewalks. Check signs and crossings.');else if(ft(me,path.line[0])>85)speak('Joining the loop')
   if(mode==='car')connectTo(car,'Parking')
   else if(ft(me,path.line[0])>85)connectTo(path.line[0],'Join loop')
   else guideTick()
@@ -532,7 +532,7 @@ function highlight(g,path,d){
 }
 function preparePasses(g,start=0){
   const data=library[imported.id].plan,L=g.main.path.length,k=L/data.length
-  g.passes=[];g.checks=[]
+  g.passes=[];g.checks=[];g.walk=[]
   for(const shift of [-start,L-start]){
     for(const p of data.passes){
       const a=Math.max(0,p.start*k+shift),b=Math.min(L,p.end*k+shift)
@@ -541,6 +541,10 @@ function preparePasses(g,start=0){
       if(last&&last.side===p.side&&last.street===p.street&&a-last.end<3){
         last.end=b;last.last=p.last
       }else g.passes.push({...p,start:a,end:b})
+    }
+    for(const [a,b] of data.walk||[]){
+      const from=Math.max(0,a*k+shift),to=Math.min(L,b*k+shift)
+      if(to>from)g.walk.push({start:from,end:to})
     }
     for(const [a,b] of data.crossings){
       const from=a*k+shift,to=b*k+shift
@@ -551,6 +555,11 @@ function preparePasses(g,start=0){
   for(const c of g.checks){
     const p=g.passes.find(p=>p.end>c.end&&p.start<c.end+45)
     if(p)c.after=p
+  }
+  if(data.turns){
+    const returns=data.turns.map(x=>(x*k-start+L)%L).filter(x=>x>2&&x<L-2)
+    g.main.path.turns=g.main.path.turns.filter(t=>t.kind!=='return'&&!returns.some(x=>Math.abs(x-t.at)<35))
+    for(const at of returns)g.main.path.turns.push({at,kind:'return',size:180})
   }
   g.main.path.turns.push(...g.checks)
   g.main.path.turns.sort((a,b)=>a.at-b.at)
@@ -568,6 +577,8 @@ function loopCue(g,m,q,now){
     imported.ring.setLatLng(imported.stops[i].p)
     if(!g.preview)try{localStorage.setItem(progressKey('stop',imported.id),i)}catch{}
   }
+  const walk=g.walk.find(x=>d>=x.start&&d<x.end)
+  const soon=g.walk.find(x=>x.start>d&&x.start-d<=90)
   const focus=p||upcoming
   const label=x=>x.side+' sidewalk of '+x.street
   const spoken=x=>'Film the '+label(x)+'.'
@@ -578,13 +589,17 @@ function loopCue(g,m,q,now){
   let line=focus?(p?'Film ':'Next · ')+focus.side+' sidewalk':'Return to start'
   let info=focus?focus.street+' · '+(p?fmt(Math.max(10,p.end-d))+' remaining':fmt(focus.start-d)+' ahead'):'Follow the marked route'
   if(p)info+=' · '+stopLabel(imported.stops[i]).title
+  if(walk){
+    line='Walk · facing traffic'
+    info=fmt(walk.end-d)+' · Dead-end access · No filming required'
+  }
   if(check&&to<30){
       line='Check the crossing'
       info=next.after?(next.after===p?'Continue filming · ':'Next · ')+label(next.after):'Confirm access before continuing'
     }
   $('ntx').innerHTML=esc(line)+'<small>'+esc(info)+'</small>'
   $('narr').style.visibility='hidden'
-  const note=(g.preview?'Preview · ':'')+imported.id+' · '+fmt(left)+' left'
+  const note=(walk?'Walk · opposing traffic · ':g.preview?'Preview · ':'')+imported.id+' · '+fmt(left)+' left'
   banner(to<20?'Ahead':fmt(to),action,note,kind)
   const say=(key,text)=>{
     if(g.said.has(key)||now-g.lastVoice<3900||window.speechSynthesis?.speaking)return false
@@ -592,10 +607,13 @@ function loopCue(g,m,q,now){
   }
   const key='turn'+next?.at
   const secondsToTurn=to/cueSpeed(g)
+  if(walk&&(!next||secondsToTurn>6))say('walk'+walk.start,'Walk here. Facing traffic.')
+  else if(soon&&secondsToTurn>6)say('walk'+soon.start,'Walk ahead. Opposing traffic.')
   if(next&&secondsToTurn<=(check?6:4.5)){
     if(!g.said.has(key)){
       const sideCue=check&&next.after&&next.after!==p?' Next, film the '+next.after.side+' sidewalk.':''
-      const text=check?'Check for a safe crossing.'+sideCue:kind==='return'?'When safe, return on this same sidewalk.':action+'.'
+      const walkAfter=g.walk.some(x=>Math.abs(x.start-(next.end||next.at))<4)
+        const text=check?'Check for a safe crossing.'+(walkAfter?' Walk facing traffic.':sideCue):kind==='return'?(walkAfter?'Walk back on this sidewalk, facing traffic.':'When safe, walk back on this sidewalk.'):action+'.'
       if(say(key,text))g.said.add(key+'early')
     }
   }else if(p&&!g.said.has('film'+p.start)){
@@ -698,7 +716,7 @@ function fitScreen(b){
 }
 let library=null
 function rememberRoute(id){
-  try{localStorage.setItem('sp_route_v2',id)}catch{}
+  try{localStorage.setItem('sp_route_v3',id)}catch{}
 }
 // field-v3 and legacy recordings use the original Core numbers.
 const coreOrder=[1,4,2,3,5,6,12,11,10,9,8,13,7]
@@ -727,7 +745,7 @@ function readProgress(kind,id){
 }
 function selectedRide(){
   const old=localStorage.getItem('sp_route_v1')
-  return localStorage.getItem('sp_route_v2')||coreCurrent.get(old)||old
+  return localStorage.getItem('sp_route_v3')||(localStorage.getItem('sp_route_v2')||coreCurrent.get(old)||'').replace(/^Core R([1-5])$/, 'Core T$1').replace(/^Core P\d+$/, 'Core T1')
 }
 function historyPoints(record){
   for(const p of record.pts){
@@ -739,9 +757,9 @@ function historyPoints(record){
 function fieldMenu(){
   const menus=$('loop')
   menus.innerHTML=''
-  for(const name of ['Core R','Core P','Expanded','Previous R','Original map']){
+  for(const name of ['Core T','Core R','Core P','Expanded','Previous R','Original map']){
     const group=document.createElement('optgroup')
-    group.label=name==='Previous R'?'Previous combined rides · saved progress':name==='Core R'?'Core · 5 combined rides':name==='Core P'?'Core · 13 individual rides':name
+    group.label=name==='Core T'?'With traffic · remaining stops':name==='Previous R'?'Previous combined rides · saved progress':name==='Core R'?'Archive · original combined rides':name==='Core P'?'Archive · individual rides':name
     if(name==='Original map'){
       group.append(new Option('All areas','-1'))
       D.loops.forEach((p,i)=>group.append(new Option('Map '+p.id,String(i))))
@@ -761,7 +779,7 @@ function fieldMenu(){
 }
 async function loadField(){
   try{
-    const r=await fetch('field-v5.enc',{cache:'no-cache'})
+    const r=await fetch('field-v6.enc',{cache:'no-cache'})
     if(!r.ok)throw Error()
     const b=new Uint8Array(await r.arrayBuffer())
     const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},AKEY,b.slice(12))
@@ -770,12 +788,12 @@ async function loadField(){
       if(!routes[mode+' P'+i]?.name||!routes[mode+' P'+i]?.plan?.passes?.length)throw Error()
     }
     for(let i=1;i<=5;i++){
-      const ride=routes['Core R'+i]
+      const ride=routes['Core T'+i]
       if(!ride?.name||ride.plan?.marks?.length!==ride.points)throw Error()
     }
     library=orderedLibrary(routes)
     fieldMenu()
-    let id='Core R1'
+    let id='Core T1'
     try{id=selectedRide()||id}catch{}
     if(library[id]&&!imported&&!nav)openTrack(library[id].xml,id)
   }catch{
@@ -813,7 +831,7 @@ function closestStop(){
   imported.i=a.reduce((n,s,j)=>ft(me,s.p)<ft(me,a[n].p)?j:n,0)
 }
 function stopLabel(s){
-  const m=/^[PR]\d+-\d+\s+([A-Z])\s+(\w+)\s+#(\d+)/.exec(s.name||''),parts=(s.desc||'').split(' / ')
+  const m=/^[PRT]\d+-\d+\s+([A-Z])\s+(\w+)\s+#(\d+)/.exec(s.name||''),parts=(s.desc||'').split(' / ')
   const ab=t=>String(t||'').replace(/\bStreet\b/,'St').replace(/\bAvenue\b/,'Ave').replace(/\bBoulevard\b/,'Blvd').replace(/\bDrive\b/,'Dr').replace(/\bRoad\b/,'Rd').replace(/\bLane\b/,'Ln').replace(/\bCourt\b/,'Ct').replace(/\bPlace\b/,'Pl').replace(/^(North|South|East|West) /,x=>x[0]+' ')
   if(!m)return {title:s.name||'Target',sub:s.desc||''}
   const side=parts[1]||m[2],what=parts.slice(2).join(' / ')||'Point'
@@ -833,6 +851,11 @@ function drawTrack(){areaHeading()
   const {lines,points,stops,i}=imported
   LL.polyline(lines,{color:'#fff',weight:9,renderer:ren}).addTo(overlay)
   LL.polyline(lines,{color:'#2166cc',weight:5,renderer:ren}).addTo(overlay)
+  if(imported.id&&library[imported.id].plan.walk){
+    const path=pathData(lines[0])
+    const layer=LL.polyline([],{color:'#e88200',weight:6,dashArray:'8 10',interactive:false,renderer:ren}).addTo(overlay)
+    paintCoverage({layer,path},library[imported.id].plan.walk)
+  }
   setCoverage()
   points.forEach(s=>{
     const park=/ park$/i.test(s.name)
@@ -843,7 +866,7 @@ function drawTrack(){areaHeading()
   imported.ring=LL.circleMarker(stops[i].p,{radius:12,color:'#102d35',fill:false,weight:4,interactive:false,renderer:ren}).addTo(overlay)
   $('go').textContent=guide?'Stop':imported.id?'Start':i===stops.length-1?'End':'Next'
   $('key').textContent=(imported.id?library[imported.id].miles+' mi · ':'')+(/^(Core |Previous R)/.test(imported.id)?'Core targets':'Red core · Orange extra')
-  if(imported.id)$('key').textContent=library[imported.id].miles+' mi · Green = GPS pass'
+  if(imported.id)$('key').textContent=library[imported.id].miles+' mi · Green = GPS pass'+(library[imported.id].plan.walk?' · Amber = dead end':'')
   trackInfo()
 }
 function closeTrack(){
@@ -888,7 +911,7 @@ function trackTools(){
 let showTr=false;let trLayer=null;
 function myTracks(){const P=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'))P.push(JSON.parse(localStorage.getItem(k)).pts)}}catch(e){}return P.map(p=>p.map(x=>[x[0],x[1]]))}
 function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><small>SANTA PAULA</small><h2>Ride tools</h2></div><button id="dismiss" aria-label="Close">×</button></div>
-  ${imported?.id?`<div id="geo"><b>${esc(library[imported.id].name)}</b><br>${imported.id.startsWith('Core R')?library[imported.id].points+' targets · '+(Number(imported.id.slice(6))<=3?'Day 1':'Day 2')+'<br>':''}Park and return at ${esc(library[imported.id].parking)}.<br>First filming street · ${esc(library[imported.id].first)}<br>Last filming street · ${esc(library[imported.id].last)}<br><br>Follow one highlighted sidewalk at a time. Crossings and sidewalk paths are estimates. Confirm access on site.</div>
+  ${imported?.id?`<div id="geo"><b>${esc(library[imported.id].name)}</b><br>${/^Core [RT]/.test(imported.id)?library[imported.id].points+' targets · '+(Number(imported.id.slice(6))<=3?'Day 1':'Day 2')+'<br>':''}${library[imported.id].plan.walk?'Walk sidewalks. Amber dashes mark dead-end sections with an opposing leg. '+library[imported.id].omitted+' likely GPS passes set aside. Footage unverified.<br>':''}Park and return at ${esc(library[imported.id].parking)}.<br>First filming street · ${esc(library[imported.id].first)}<br>Last filming street · ${esc(library[imported.id].last)}<br><br>Follow one highlighted sidewalk at a time. Crossings and sidewalk paths are estimates. Confirm access on site.</div>
   <button id="guide_nearest" class="dark">Start from nearest stretch</button>
   <div class="pair"><button id="guide_resume">From selected stop</button><button id="guide_first">From beginning</button></div>
   <div class="pair"><button id="guide_car">Return to parking</button><button id="voice">${voiceOn?'Voice on':'Voice off'}</button></div>
@@ -900,7 +923,7 @@ function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><sma
   ${!library?'<button id="retryField">Retry built-in routes</button>':''}
   <input id="file" type="file" accept=".gpx,application/gpx+xml" hidden>
   <button id="import">Open another GPX file</button><div id="msg" role="alert"></div>
-  <small>Use Core R1–R5 for the revised rides. Earlier progress stays with Previous combined rides. They cover the same targets as Core P1–P13. Progress is separate. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
+  <small>Use T1–T5 for the remaining stops. R and P keep their earlier directions and saved progress. Check posted signs and crossings. Walk on sidewalks. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
   ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Original map</button>':''}
   <button id="history">Ride history</button>
 
