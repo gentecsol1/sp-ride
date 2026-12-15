@@ -207,7 +207,7 @@ let SID=new Date().toISOString().replace(/[:.]/g,'-'),buf=[],chunk=0,nPts=0,last
 function showRec(){$('rec').hidden=false;if(guide?.preview){$('rec').textContent='Preview · not recording';return}$('rec').textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');$('rec').classList.toggle('paused',!recOn)}
 $('rec').onclick=()=>{if(guide?.preview)return;if(imported?.coverage)imported.coverage.previous=null;recOn=!recOn;try{localStorage.setItem('sp_rec',recOn?'1':'0')}catch(e){};flush(true);showRec()};
 function flush(force){if(!buf.length||(!force&&buf.length<60))return;const pts=buf.slice();
-  try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({loop:imported?(imported.id||'GPX'):cur>=0?D.loops[cur].id:'all',pts}));buf.splice(0,pts.length);chunk++}catch(e){syncMsg='Storage full';showRec()}}
+  try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({rideSchema:2,loop:imported?(imported.id||'GPX'):cur>=0?D.loops[cur].id:'all',pts}));buf.splice(0,pts.length);chunk++}catch(e){syncMsg='Storage full';showRec()}}
 setInterval(()=>flush(false),15000);
 let AKEY=null,syncing=false;const GHAPI='https://api.github.com/repos/gentecsol1/sp-ride/contents/tracks/';
 const ghTok=()=>{try{return localStorage.getItem('sp_gh')||''}catch(e){return ''}};
@@ -341,10 +341,10 @@ try{const n=Number(localStorage.getItem('sp_preview_mph'));if([10,12.5,15].inclu
 function cueSpeed(g){return (g.preview?g.mph:rideMph)*5280/3600}
 function setCoverage(){
   if(!imported.id)return
-  const path=pathData(imported.lines[0]),key='sp_pass_v3_'+imported.id
+  const path=pathData(imported.lines[0]),key=progressKey('pass',imported.id)
   let ranges=[]
   try{
-    const saved=JSON.parse(localStorage.getItem(key)||'[]')
+    const saved=JSON.parse(readProgress('pass',imported.id)||'[]')
     if(Array.isArray(saved))ranges=saved.filter(r=>Array.isArray(r)&&r.length===2&&r[0]>=0&&r[0]<r[1]&&r[1]<=path.length+.1)
   }catch{}
   const layer=LL.polyline([],{color:'#009854',weight:7,opacity:1,interactive:false,renderer:ren}).addTo(overlay)
@@ -566,7 +566,7 @@ function loopCue(g,m,q,now){
   if(i!==imported.i){
     imported.i=i
     imported.ring.setLatLng(imported.stops[i].p)
-    if(!g.preview)try{localStorage.setItem('sp_stop_v2_'+imported.id,i)}catch{}
+    if(!g.preview)try{localStorage.setItem(progressKey('stop',imported.id),i)}catch{}
   }
   const focus=p||upcoming
   const label=x=>x.side+' sidewalk of '+x.street
@@ -665,7 +665,7 @@ function historyView(){
     const k=localStorage.key(i)
     if(!k.startsWith('sp_track_'))continue
     try{
-      const pts=JSON.parse(localStorage.getItem(k)).pts
+      const pts=historyPoints(JSON.parse(localStorage.getItem(k)))
       const id=k.slice(9,k.lastIndexOf('_'))
       if(!groups.has(id))groups.set(id,[])
       groups.get(id).push(...pts)
@@ -694,12 +694,43 @@ function fitScreen(b){
 }
 let library=null
 function rememberRoute(id){
-  try{localStorage.setItem('sp_route_v1',id)}catch{}
+  try{localStorage.setItem('sp_route_v2',id)}catch{}
+}
+// field-v3 and legacy recordings use the original Core numbers.
+const coreOrder=[1,4,2,3,5,6,12,11,10,9,8,13,7]
+const coreLegacy=new Map(coreOrder.map((n,i)=>['Core P'+(i+1),'Core P'+n]))
+const coreCurrent=new Map([...coreLegacy].map(([id,old])=>[old,id]))
+function orderedLibrary(routes){
+  const out={}
+  for(const [id,old] of coreLegacy){
+    const r=routes[old],loop=id.slice(5)
+    out[id]={...r,id,loop,name:r.name.replace(/^Core P\d+/,id),
+      file:r.file?.replace(/^Core\/P\d+/,'Core/P'+loop.slice(1).padStart(2,'0')),
+      xml:r.xml.replace(/<name>Core P\d+\b/g,'<name>'+id).replace(/<name>P\d+(?=-\d+\s|\s|<)/g,'<name>'+loop)}
+  }
+  for(const [id,r] of Object.entries(routes))if(!coreCurrent.has(id))out[id]=r
+  return out
+}
+function progressKey(kind,id){
+  return (kind==='pass'?(coreLegacy.has(id)?'sp_pass_v4_':'sp_pass_v3_'):(coreLegacy.has(id)?'sp_stop_v3_':'sp_stop_v2_'))+id
+}
+function readProgress(kind,id){
+  const value=localStorage.getItem(progressKey(kind,id))
+  if(value!==null||!coreLegacy.has(id))return value
+  return localStorage.getItem((kind==='pass'?'sp_pass_v3_':'sp_stop_v2_')+coreLegacy.get(id))
+}
+function selectedRide(){
+  const old=localStorage.getItem('sp_route_v1')
+  return localStorage.getItem('sp_route_v2')||coreCurrent.get(old)||old
+}
+function historyPoints(record){
+  if(record.rideSchema!==2)for(const p of record.pts)p[4]=coreCurrent.get(p[4])||p[4]
+  return record.pts
 }
 function fieldMenu(){
   const menus=$('loop')
   menus.innerHTML=''
-  for(const name of ['Expanded','Core','Original map']){
+  for(const name of ['Core','Expanded','Original map']){
     const group=document.createElement('optgroup')
     group.label=name
     if(name==='Original map'){
@@ -725,10 +756,10 @@ async function loadField(){
     for(const mode of ['Expanded','Core'])for(let i=1;i<=13;i++){
       if(!routes[mode+' P'+i]?.name||!routes[mode+' P'+i]?.plan?.passes?.length)throw Error()
     }
-    library=routes
+    library=orderedLibrary(routes)
     fieldMenu()
-    let id='Expanded P11'
-    try{id=localStorage.getItem('sp_route_v1')||id}catch{}
+    let id='Core P1'
+    try{id=selectedRide()||id}catch{}
     if(library[id]&&!imported&&!nav)openTrack(library[id].xml,id)
   }catch{
     $('key').textContent='New loops unavailable · retry in Ride tools'
@@ -753,7 +784,7 @@ function openTrack(text,id=null){
   if(id){
     rememberRoute(id)
     try{
-      const saved=localStorage.getItem('sp_stop_v2_'+id)
+      const saved=readProgress('stop',id)
       if(saved!==null&&stops[+saved])imported.i=+saved
     }catch{}
   }
@@ -780,7 +811,7 @@ function trackInfo(){
   if(me)$('narr').style.transform='rotate('+(bear(me,s.p)-mapRot)+'deg)'
 }
 function drawTrack(){areaHeading()
-  if(imported.id&&!guide?.preview)try{localStorage.setItem('sp_stop_v2_'+imported.id,imported.i)}catch{}
+  if(imported.id&&!guide?.preview)try{localStorage.setItem(progressKey('stop',imported.id),imported.i)}catch{}
   overlay.clearLayers()
   const {lines,points,stops,i}=imported
   LL.polyline(lines,{color:'#fff',weight:9,renderer:ren}).addTo(overlay)
