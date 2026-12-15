@@ -100,6 +100,11 @@ button,select{touch-action:manipulation;cursor:pointer}
 #dir .i{font-size:17px}
 @media(max-height:510px){#gps{top:8px}#rec{top:50px}}
 @media(max-width:380px){#top{gap:8px;padding:10px}#top select{width:72px}#sum b{font-size:17px}#sum{font-size:12px}#key{font-size:10px}#near{gap:6px}}
+#top select{width:144px;font-size:16px;padding:10px 4px}
+#top{gap:10px}
+#sum b{font-size:17px}
+#key{flex-wrap:wrap;line-height:1.25}
+@media(max-width:380px){#top select{width:127px;font-size:15px}#sum b{font-size:15px}}
 </style>
 </head>
 <body>
@@ -151,7 +156,7 @@ const stDone=si=>D.st[si].pts.every((_,pi)=>ptDone(si,pi));
 const gRoute=LL.layerGroup().addTo(map),gDone=LL.layerGroup().addTo(map),gRed=LL.layerGroup().addTo(map),gPts=LL.layerGroup().addTo(map),gMe=LL.layerGroup().addTo(map);
 const inView=si=>cur<0||D.st[si].loop===cur;
 function drawAll(){gRoute.clearLayers();gDone.clearLayers();gRed.clearLayers();gPts.clearLayers();
-  if(imported){$('loop').value='gpx';return drawTrack()}
+  if(imported){$('loop').value=imported.id||'gpx';return drawTrack()}
   $('key').innerHTML='<span class="k" style="background:#ff675f"></span>To film <span class="k" style="background:#f6bd47"></span>GPS pass <span class="k" style="background:#30d158"></span>Reviewed';
   D.loops.forEach((l,k)=>{if(cur>=0&&k!==cur)return;
     LL.polyline(l.line,{color:'#444',weight:3,opacity:.55,dashArray:'6 7',renderer:ren}).addTo(gRoute);
@@ -185,7 +190,7 @@ let SID=new Date().toISOString().replace(/[:.]/g,'-'),buf=[],chunk=0,nPts=0,last
 function showRec(){$('rec').hidden=false;$('rec').textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');$('rec').classList.toggle('paused',!recOn)}
 $('rec').onclick=()=>{recOn=!recOn;try{localStorage.setItem('sp_rec',recOn?'1':'0')}catch(e){};flush(true);showRec()};
 function flush(force){if(!buf.length||(!force&&buf.length<60))return;const pts=buf.slice();
-  try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({loop:imported?'GPX':cur>=0?D.loops[cur].id:'all',pts}));buf.splice(0,pts.length);chunk++}catch(e){syncMsg='Storage full';showRec()}}
+  try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({loop:imported?(imported.id||'GPX'):cur>=0?D.loops[cur].id:'all',pts}));buf.splice(0,pts.length);chunk++}catch(e){syncMsg='Storage full';showRec()}}
 setInterval(()=>flush(false),15000);
 let AKEY=null,syncing=false;const GHAPI='https://api.github.com/repos/gentecsol1/sp-ride/contents/tracks/';
 const ghTok=()=>{try{return localStorage.getItem('sp_gh')||''}catch(e){return ''}};
@@ -242,7 +247,50 @@ function fitScreen(b){
   const sz=map.getSize()
   map.fitBounds(b,{padding:[Math.max(0,(sz.x-innerWidth)/2+34),Math.max(0,(sz.y-innerHeight)/2+Math.min(160,innerHeight*.3))],maxZoom:19})
 }
-function openTrack(text){
+let library=null
+function rememberRoute(id){
+  try{localStorage.setItem('sp_route_v1',id)}catch{}
+}
+function fieldMenu(){
+  const menus=$('loop')
+  menus.innerHTML=''
+  for(const name of ['Expanded','Core','Original map']){
+    const group=document.createElement('optgroup')
+    group.label=name
+    if(name==='Original map'){
+      group.append(new Option('All areas','-1'))
+      D.loops.forEach((p,i)=>group.append(new Option('Map '+p.id,String(i))))
+    }else{
+      for(const id of Object.keys(library).filter(id=>id.startsWith(name+' '))){
+        group.append(new Option(id,id))
+      }
+    }
+    menus.append(group)
+  }
+  menus.add(new Option('Open GPX…','gpx'))
+  menus.value=imported?.id||(imported?'gpx':String(cur))
+}
+async function loadField(){
+  try{
+    const r=await fetch('field-v1.enc',{cache:'no-cache'})
+    if(!r.ok)throw Error()
+    const b=new Uint8Array(await r.arrayBuffer())
+    const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},AKEY,b.slice(12))
+    const routes=JSON.parse(new TextDecoder().decode(raw))
+    for(const mode of ['Expanded','Core'])for(let i=1;i<=13;i++){
+      if(!routes[mode+' P'+i]?.xml)throw Error()
+    }
+    library=routes
+    fieldMenu()
+    let id='Expanded P11'
+    try{id=localStorage.getItem('sp_route_v1')||id}catch{}
+    if(library[id]&&!imported&&!nav)openTrack(library[id].xml,id)
+  }catch{
+    $('key').textContent='New loops unavailable · retry in Ride tools'
+  }
+}
+
+function openTrack(text,id=null){
   const xml=new DOMParser().parseFromString(text,'application/xml')
   const xy=n=>{
     if(!n.hasAttribute('lat')||!n.hasAttribute('lon'))throw Error()
@@ -255,8 +303,15 @@ function openTrack(text){
   const stops=points.filter(s=>!(/ park$/i.test(s.name)))
   if(xml.querySelector('parsererror')||!lines.length||!stops.length)throw Error()
   if(nav)$('go').click()
-  flush(true);imported={lines,points,stops,i:0}
+  flush(true);imported={lines,points,stops,i:0,id}
   if(me){closestStop();if(ft(me,stops[imported.i].p)>300)imported.i=0}
+  if(id){
+    rememberRoute(id)
+    try{
+      const saved=localStorage.getItem('sp_stop_v1_'+id)
+      if(saved!==null&&stops[+saved])imported.i=+saved
+    }catch{}
+  }
   $('pn').hidden=true;drawAll();fit()
 }
 function closestStop(){
@@ -272,6 +327,7 @@ function trackInfo(){
   if(me)$('narr').style.transform='rotate('+(bear(me,s.p)-mapRot)+'deg)'
 }
 function drawTrack(){
+  if(imported.id)try{localStorage.setItem('sp_stop_v1_'+imported.id,imported.i)}catch{}
   overlay.clearLayers()
   const {lines,points,stops,i}=imported
   LL.polyline(lines,{color:'#fff',weight:9,renderer:ren}).addTo(overlay)
@@ -283,13 +339,15 @@ function drawTrack(){
   })
   LL.circleMarker(stops[i].p,{radius:12,color:'#102d35',fill:false,weight:4,interactive:false,renderer:ren}).addTo(overlay)
   $('go').textContent=i===stops.length-1?'End':'Next'
-  $('key').textContent='Red core · Orange close-up'
+  $('key').textContent=(imported.id?library[imported.id].miles+' mi · ':'')+(imported.id?.startsWith('Core')?'Core targets':'Red core · Orange extra')
   trackInfo()
 }
 function closeTrack(){
+  rememberRoute('original')
   flush(true);imported=null;overlay.clearLayers();$('loop').value=cur;$('go').textContent='Go';drawAll();fit()
 }
 function trackTools(){
+  if($('retryField'))$('retryField').onclick=()=>{$('pn').hidden=true;loadField()}
   $('dismiss').onclick=()=>$('pX').click()
   $('history').onclick=historyView
   $('file').onchange=async e=>{
@@ -310,10 +368,11 @@ function myTracks(){const P=[];try{for(let i=0;i<localStorage.length;i++){const 
 function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><small>SANTA PAULA</small><h2>Ride tools</h2></div><button id="dismiss" aria-label="Close">×</button></div>
   <div id="geo">Amber means GPS pass. Check the footage to confirm visibility.</div>
   <button id="overview">Fit route to screen</button>
+  ${!library?'<button id="retryField">Retry built-in routes</button>':''}
   <input id="file" type="file" accept=".gpx,application/gpx+xml" hidden>
-  <button id="import" class="dark">Open a GPX loop</button><div id="msg" role="alert"></div>
-  <small>Choose one loop. GPX stays on this screen until you exit or reload.</small>
-  ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Return to saved map</button>':''}
+  <button id="import">Open another GPX file</button><div id="msg" role="alert"></div>
+  <small>Use the top selector for built-in loops. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
+  ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Original map</button>':''}
   <button id="history">Ride history</button>
 
   <button id="pTr">${showTr?'Hide':'Show'} my recorded tracks</button>
@@ -373,7 +432,7 @@ $('go').onclick=()=>{
 function onPos(p){const q=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy,t=Date.now();
   gpsCourse=(p.coords.speed>1.5&&p.coords.heading!=null&&!isNaN(p.coords.heading))?p.coords.heading:null;
   if(lastQ&&ft(lastQ,q)>8)heading=bear(lastQ,q);
-  if(!lastQ||ft(lastQ,q)>8||t-lastRec>5000){lastRec=t;if(recOn){buf.push([+q[0].toFixed(5),+q[1].toFixed(5),Math.round(acc),t,imported?'GPX':cur>=0?D.loops[cur].id:'all',0]);nPts++;if(trail)trail.addLatLng(q)}showRec()}
+  if(!lastQ||ft(lastQ,q)>8||t-lastRec>5000){lastRec=t;if(recOn){buf.push([+q[0].toFixed(5),+q[1].toFixed(5),Math.round(acc),t,imported?(imported.id||'GPX'):cur>=0?D.loops[cur].id:'all',0]);nPts++;if(trail)trail.addLatLng(q)}showRec()}
   lastQ=q;me=q;
   if(!meDot)meDot=LL.marker(q,{interactive:false,zIndexOffset:1000,icon:LL.divIcon({className:'puck',html:'<svg viewBox="0 0 40 40"><path d="M20 2l9 16H11z" fill="#0a84ff" opacity=".55"/><circle cx="20" cy="20" r="9" fill="#0a84ff" stroke="#fff" stroke-width="4"/></svg>',iconSize:[40,40],iconAnchor:[20,20]})}).addTo(gMe);else meDot.setLatLng(q);
   if(!trail)trail=LL.polyline([q],{color:'#1a73e8',weight:3,opacity:.6,renderer:ren}).addTo(gMe);
@@ -384,7 +443,11 @@ let wid=null;function startGPS(){if(!navigator.geolocation){$('gps').textContent
   wid=navigator.geolocation.watchPosition(onPos,e=>{$('gps').innerHTML=e.code===1?'Location blocked · <b>tap</b>':'No GPS fix · <b>tap</b>';if(e.code!==1)setTimeout(startGPS,5000)},{enableHighAccuracy:true,maximumAge:1000})}
 $('gps').onclick=startGPS;
 $('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');if(me)map.setView(me,Math.max(map.getZoom(),17))};
-$('loop').onchange=e=>{if(e.target.value==='gpx'){e.target.value=cur;panel();return}if(imported){flush(true);imported=null;overlay.clearLayers();$('go').textContent='Go'}flush(true);cur=+e.target.value;try{localStorage.setItem('sp_area',cur)}catch(x){};drawAll();fit()};
+$('loop').onchange=e=>{const id=e.target.value
+  if(library?.[id]){openTrack(library[id].xml,id);return}
+  if(id==='gpx'){e.target.value=imported?.id||(imported?'gpx':cur);panel();return}
+  rememberRoute('original')
+  if(imported){flush(true);imported=null;overlay.clearLayers();$('go').textContent='Go'}flush(true);cur=+e.target.value;try{localStorage.setItem('sp_area',cur)}catch(x){};drawAll();fit()};
 function fit(){if(!D)return;const b=LL.latLngBounds([]);if(imported)imported.lines.forEach(l=>l.forEach(p=>b.extend(p)));else D.st.forEach((s,si)=>{if(inView(si))s.line.forEach(p=>b.extend(p))});if(b.isValid()){follow=false;$('ctr').classList.add('on');fitScreen(b)}}
 async function getData(){let k=(location.hash.match(/k=([\w-]+)/)||[])[1];
   try{if(k)localStorage.setItem('sp_key',k);else k=localStorage.getItem('sp_key')}catch(e){}if(!k)throw new Error('nokey');
@@ -397,7 +460,7 @@ getData().then(o=>{MBX=o.mbx;initBase();D={loops:o.loops,st:o.st};
   $('loop').innerHTML='<option value="-1">All</option>'+D.loops.map((l,k)=>`<option value="${k}">${esc(l.id)}</option>`).join('');
   $('loop').add(new Option('GPX','gpx'));
   try{const a=localStorage.getItem('sp_area');if(a!==null&&+a<D.loops.length)cur=+a}catch(e){}$('loop').value=cur;
-  $('loop').disabled=false;$('menu').disabled=false;$('go').disabled=false;drawAll();map.setView(D.loops[0].park,15);startGPS();showRec();syncNow();if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})
+  $('loop').disabled=false;$('menu').disabled=false;$('go').disabled=false;drawAll();map.setView(D.loops[0].park,15);startGPS();showRec();syncNow();loadField();if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})
 }).catch(e=>{$('sum').textContent=e.message==='nokey'?'Open this page from your private link.':'Could not load. Reload to try again.'});
 setTimeout(()=>map.invalidateSize(),50);
 }
