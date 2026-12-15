@@ -207,7 +207,7 @@ let SID=new Date().toISOString().replace(/[:.]/g,'-'),buf=[],chunk=0,nPts=0,last
 function showRec(){$('rec').hidden=false;if(guide?.preview){$('rec').textContent='Preview · not recording';return}$('rec').textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');$('rec').classList.toggle('paused',!recOn)}
 $('rec').onclick=()=>{if(guide?.preview)return;if(imported?.coverage)imported.coverage.previous=null;recOn=!recOn;try{localStorage.setItem('sp_rec',recOn?'1':'0')}catch(e){};flush(true);showRec()};
 function flush(force){if(!buf.length||(!force&&buf.length<60))return;const pts=buf.slice();
-  try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({rideSchema:2,loop:imported?(imported.id||'GPX'):cur>=0?D.loops[cur].id:'all',pts}));buf.splice(0,pts.length);chunk++}catch(e){syncMsg='Storage full';showRec()}}
+  try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({rideSchema:3,loop:imported?(imported.id||'GPX'):cur>=0?D.loops[cur].id:'all',pts}));buf.splice(0,pts.length);chunk++}catch(e){syncMsg='Storage full';showRec()}}
 setInterval(()=>flush(false),15000);
 let AKEY=null,syncing=false;const GHAPI='https://api.github.com/repos/gentecsol1/sp-ride/contents/tracks/';
 const ghTok=()=>{try{return localStorage.getItem('sp_gh')||''}catch(e){return ''}};
@@ -549,7 +549,7 @@ function preparePasses(g,start=0){
   }
   g.main.path.turns=g.main.path.turns.filter(t=>!g.checks.some(c=>t.at>=c.at-24&&t.at<=c.end+24))
   for(const c of g.checks){
-    const p=g.passes.find(p=>p.start>=c.at&&p.start<c.end+45)
+    const p=g.passes.find(p=>p.end>c.end&&p.start<c.end+45)
     if(p)c.after=p
   }
   g.main.path.turns.push(...g.checks)
@@ -574,11 +574,14 @@ function loopCue(g,m,q,now){
   const check=next?.end!=null
   const kind=next?.kind||'flag'
   const after=next&&g.passes.find(x=>Math.abs(x.start-next.at)<32)
-  const action=check?'Check crossing':kind==='return'?'Return along this sidewalk':next?'Turn '+kind+(after?' onto '+after.street:''):'Finish loop'
+  const action=check?'Check crossing':kind==='return'?'Return on the same sidewalk when safe':next?'Turn '+kind+(after?' onto '+after.street:''):'Finish loop'
   let line=focus?(p?'Film ':'Next · ')+focus.side+' sidewalk':'Return to start'
   let info=focus?focus.street+' · '+(p?fmt(Math.max(10,p.end-d))+' remaining':fmt(focus.start-d)+' ahead'):'Follow the marked route'
   if(p)info+=' · '+stopLabel(imported.stops[i]).title
-  if(check&&to<30){line='Check the crossing';info=next.after?'Next · '+label(next.after):'Confirm access before continuing'}
+  if(check&&to<30){
+      line='Check the crossing'
+      info=next.after?(next.after===p?'Continue filming · ':'Next · ')+label(next.after):'Confirm access before continuing'
+    }
   $('ntx').innerHTML=esc(line)+'<small>'+esc(info)+'</small>'
   $('narr').style.visibility='hidden'
   const note=(g.preview?'Preview · ':'')+imported.id+' · '+fmt(left)+' left'
@@ -591,7 +594,8 @@ function loopCue(g,m,q,now){
   const secondsToTurn=to/cueSpeed(g)
   if(next&&secondsToTurn<=(check?6:4.5)){
     if(!g.said.has(key)){
-      const text=check?'Check for a safe crossing.':action+'.'
+      const sideCue=check&&next.after&&next.after!==p?' Next, film the '+next.after.side+' sidewalk.':''
+      const text=check?'Check for a safe crossing.'+sideCue:kind==='return'?'When safe, return on this same sidewalk.':action+'.'
       if(say(key,text))g.said.add(key+'early')
     }
   }else if(p&&!g.said.has('film'+p.start)){
@@ -712,6 +716,8 @@ function orderedLibrary(routes){
   return out
 }
 function progressKey(kind,id){
+  if(/^Core R[1-5]$/.test(id))return 'sp_'+kind+'_combined_v2_'+id
+  if(/^Previous R[1-5]$/.test(id))id=id.replace('Previous ','Core ')
   return (kind==='pass'?(coreLegacy.has(id)?'sp_pass_v4_':'sp_pass_v3_'):(coreLegacy.has(id)?'sp_stop_v3_':'sp_stop_v2_'))+id
 }
 function readProgress(kind,id){
@@ -724,31 +730,38 @@ function selectedRide(){
   return localStorage.getItem('sp_route_v2')||coreCurrent.get(old)||old
 }
 function historyPoints(record){
-  if(record.rideSchema!==2)for(const p of record.pts)p[4]=coreCurrent.get(p[4])||p[4]
+  for(const p of record.pts){
+    if(!record.rideSchema)p[4]=coreCurrent.get(p[4])||p[4]
+    if(record.rideSchema===2&&/^Core R[1-5]$/.test(p[4]))p[4]=p[4].replace('Core ','Previous ')
+  }
   return record.pts
 }
 function fieldMenu(){
   const menus=$('loop')
   menus.innerHTML=''
-  for(const name of ['Core R','Core P','Expanded','Original map']){
+  for(const name of ['Core R','Core P','Expanded','Previous R','Original map']){
     const group=document.createElement('optgroup')
-    group.label=name==='Core R'?'Core · 5 combined rides':name==='Core P'?'Core · 13 individual rides':name
+    group.label=name==='Previous R'?'Previous combined rides · saved progress':name==='Core R'?'Core · 5 combined rides':name==='Core P'?'Core · 13 individual rides':name
     if(name==='Original map'){
       group.append(new Option('All areas','-1'))
       D.loops.forEach((p,i)=>group.append(new Option('Map '+p.id,String(i))))
     }else{
       for(const id of Object.keys(library).filter(id=>id.startsWith(name==='Expanded'?'Expanded ':name))){
+        if(name==='Previous R'){
+          try{if(!Number(readProgress('stop',id))&&!JSON.parse(readProgress('pass',id)||'[]').length&&selectedRide()!==id)continue}
+          catch{continue}
+        }
         group.append(new Option(library[id].name,id))
       }
     }
-    menus.append(group)
+    if(name!=='Previous R'||group.children.length)menus.append(group)
   }
   menus.add(new Option('Open GPX…','gpx'))
   menus.value=imported?.id||(imported?'gpx':String(cur))
 }
 async function loadField(){
   try{
-    const r=await fetch('field-v4.enc',{cache:'no-cache'})
+    const r=await fetch('field-v5.enc',{cache:'no-cache'})
     if(!r.ok)throw Error()
     const b=new Uint8Array(await r.arrayBuffer())
     const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},AKEY,b.slice(12))
@@ -829,7 +842,7 @@ function drawTrack(){areaHeading()
   })
   imported.ring=LL.circleMarker(stops[i].p,{radius:12,color:'#102d35',fill:false,weight:4,interactive:false,renderer:ren}).addTo(overlay)
   $('go').textContent=guide?'Stop':imported.id?'Start':i===stops.length-1?'End':'Next'
-  $('key').textContent=(imported.id?library[imported.id].miles+' mi · ':'')+(imported.id?.startsWith('Core')?'Core targets':'Red core · Orange extra')
+  $('key').textContent=(imported.id?library[imported.id].miles+' mi · ':'')+(/^(Core |Previous R)/.test(imported.id)?'Core targets':'Red core · Orange extra')
   if(imported.id)$('key').textContent=library[imported.id].miles+' mi · Green = GPS pass'
   trackInfo()
 }
@@ -887,7 +900,7 @@ function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><sma
   ${!library?'<button id="retryField">Retry built-in routes</button>':''}
   <input id="file" type="file" accept=".gpx,application/gpx+xml" hidden>
   <button id="import">Open another GPX file</button><div id="msg" role="alert"></div>
-  <small>Use Core R1–R5 for the combined rides. They cover the same targets as Core P1–P13. Progress is separate. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
+  <small>Use Core R1–R5 for the revised rides. Earlier progress stays with Previous combined rides. They cover the same targets as Core P1–P13. Progress is separate. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
   ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Original map</button>':''}
   <button id="history">Ride history</button>
 
