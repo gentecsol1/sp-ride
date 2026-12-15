@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>Santa Paula ride map</title>
+<title>Santa Paula · Ride</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ride map">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#102d35">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 *{box-sizing:border-box}
@@ -43,16 +43,73 @@ html,body{margin:0;height:100dvh;overflow:hidden;font-family:system-ui,-apple-sy
 #dir .d{font:800 30px system-ui;line-height:1}#dir .i{font:700 20px system-ui;line-height:1.15;margin-top:3px}#dir .s{font:500 14px system-ui;opacity:.85;margin-top:4px}
 #dir svg{width:46px;height:46px;flex:none}#dir.film{background:#b3261e}
 #go{flex:none;font:800 18px system-ui;padding:10px 16px;border-radius:14px;border:0;background:#0a84ff;color:#fff;min-height:48px}#go.stop{background:#555}
+[hidden]{display:none!important}
+:root{--ink:#102d35;--mint:#a8f3c8;--safe:env(safe-area-inset-bottom);--base:calc(var(--safe) + 128px)}
+body{color:var(--ink);background:#e5eee9}
+button,select{touch-action:manipulation;cursor:pointer}
+.card,.btn,#pn,#gps,#rec{border:0;box-shadow:0 3px 16px #09283026}
+#top,#dir,#near,#pn{max-width:570px;margin:auto;left:12px;right:12px;border-radius:20px}
+#top{background:var(--ink);color:white;padding:13px;gap:14px;min-height:84px}
+#top select{font-size:18px;border:0;background:#ffffff18;color:white;padding:12px 6px;width:86px}
+#loop option{color:#123;background:white}
+#top>div{flex:1;min-width:0}
+#sum{font-size:14px;color:#d2e5e6}
+#sum b{font-size:21px;color:var(--mint)}
+#key{color:#cde3e3;font-size:12px;margin-top:5px;display:flex;gap:6px;align-items:center}
+.k{width:9px;height:9px;margin:0;border-radius:50%}
+#gps,#rec{top:calc(env(safe-area-inset-top) + 100px);padding:9px 11px;border-radius:12px;font-size:12px;max-width:49vw;background:white}
+#gps{left:12px}#rec{right:12px}
+.btn{height:49px;min-width:49px;border-radius:16px;background:white;color:var(--ink);font-size:16px}
+#bm,#ctr{bottom:var(--base)}#menu,#cmp{bottom:calc(var(--base) + 58px)}
+#menu{font-size:21px}#cmp{border-radius:16px}
+#near{padding:13px;min-height:100px;gap:10px;bottom:calc(var(--safe) + 12px);font-size:18px;font-weight:750;line-height:1.17}
+#near small{margin-top:4px;font-size:13px;color:#42606b}
+#near svg{width:32px;height:32px}#go,#go.stop{min-height:56px;background:var(--ink);color:white;font-size:19px;border-radius:15px}
+#go.stop{background:#ad2929}
+#pn{padding:20px;max-height:85dvh;box-shadow:0 0 0 100vmax #071e2866}
+#pn button{border:0;background:#eaf2f1;color:var(--ink)}
+#pn .dark{background:var(--ink);color:white}
+#pn input{border:1px solid #c3d5d2}
+#pn p,#pn small{color:#49636b;line-height:1.45}
+#pn h2{margin:0 0 6px}#pn details{margin-top:14px}summary{font-weight:700;padding:10px 0}
+#pn article{padding:12px 0;border-bottom:1px solid #d7e2df}
+#pn article small{display:block}
+#dir{background:var(--ink)}
+#ntx{overflow-wrap:anywhere;min-width:0}
+#geo{background:#f0f6f4;border-radius:14px;padding:12px;margin:10px 0}
+#pn .pair{display:flex;gap:8px}
+#pn #msg{color:#b3261e}
+@media(min-width:650px){#rec{right:calc(50% - 280px)}#gps{left:calc(50% - 280px)}}
+@media(max-height:510px){#top,#dir{right:auto;width:52%;min-height:64px}#near{left:auto;width:60%;min-height:70px}#gps,#rec{left:auto;right:10px;top:8px}#rec{top:50px}#bm,#ctr,#cmp,#menu{bottom:12px;left:10px;right:auto}#ctr{bottom:70px}#menu{left:132px}#cmp{left:71px}}
+
+
+#pn .tools{display:flex;justify-content:space-between;align-items:center}
+#pn .tools small{letter-spacing:2px;font-weight:800;font-size:11px}
+#pn #dismiss{width:44px;height:44px;font-size:26px;margin:0;border-radius:50%}
+#menu{display:grid;place-items:center;padding:0}
+#top{top:calc(env(safe-area-inset-top) + 9px)}
+#key{font-size:11px;gap:5px}
+#gps,#rec{top:var(--status,calc(env(safe-area-inset-top) + 100px));font-weight:700;line-height:18px;padding:7px 10px;cursor:pointer}
+#near #ntx{font-size:19px;letter-spacing:-.3px}
+#near small{letter-spacing:normal;line-height:1.35}
+#ntx:empty{display:none}
+#pn button:active,.btn:active,#go:active{transform:scale(.97)}
+#pn .dark,#go{background:#103f43}
+#pn{overscroll-behavior:contain}
+#dir .d{font-size:25px}
+#dir .i{font-size:17px}
+@media(max-height:510px){#gps{top:8px}#rec{top:50px}}
+@media(max-width:380px){#top{gap:8px;padding:10px}#top select{width:72px}#sum b{font-size:17px}#sum{font-size:12px}#key{font-size:10px}#near{gap:6px}}
 </style>
 </head>
 <body>
 <div id="wrap"><div id="map"></div></div>
-<div id="top" class="card"><select id="loop" aria-label="Area"></select>
+<div id="top" class="card"><select id="loop" disabled aria-label="Area"></select>
  <div><div id="sum">Loading…</div><div id="key"><span class="k" style="background:#d7261e"></span>to film<span class="k" style="background:#30d158"></span>done<span class="k" style="background:repeating-linear-gradient(90deg,#555 0 5px,transparent 5px 8px)"></span>suggested order</div></div></div>
-<div id="gps">GPS: starting…</div><div id="rec">● REC</div>
+<div id="gps">GPS: starting…</div><div id="rec" hidden role="button" tabindex="0">Ready</div>
 <button id="cmp" class="btn" aria-label="North up or heading up"><svg viewBox="0 0 40 40"><path d="M20 4l7 16H13z" fill="#e5332a"/><path d="M20 36l-7-16h14z" fill="#8e8e93"/></svg></button>
-<button id="bm" class="btn">Sat</button><button id="ctr" class="btn">◎ Recenter</button><button id="menu" class="btn" aria-label="Menu">☰</button>
-<div id="near" class="card"><svg viewBox="0 0 40 40" id="narr"><path d="M20 3l11 30-11-7-11 7z" fill="#d7261e"/></svg><div id="ntx" style="flex:1">Waiting for GPS…</div><button id="go">Go</button></div>
+<button id="bm" class="btn">Sat</button><button id="ctr" class="btn">◎ Locate</button><button id="menu" disabled class="btn" aria-label="Menu"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg></button>
+<div id="near" class="card"><svg viewBox="0 0 40 40" id="narr"><path d="M20 3l11 30-11-7-11 7z" fill="#d7261e"/></svg><div id="ntx" style="flex:1">Waiting for GPS…</div><button id="go" disabled>Go</button></div>
 <div id="pn" hidden></div><div id="dir" class="card" hidden><svg id="darr" viewBox="0 0 100 100"></svg><div style="flex:1"><div class="d" id="dd"></div><div class="i" id="di"></div><div class="s" id="ds"></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -94,38 +151,41 @@ const stDone=si=>D.st[si].pts.every((_,pi)=>ptDone(si,pi));
 const gRoute=LL.layerGroup().addTo(map),gDone=LL.layerGroup().addTo(map),gRed=LL.layerGroup().addTo(map),gPts=LL.layerGroup().addTo(map),gMe=LL.layerGroup().addTo(map);
 const inView=si=>cur<0||D.st[si].loop===cur;
 function drawAll(){gRoute.clearLayers();gDone.clearLayers();gRed.clearLayers();gPts.clearLayers();
+  if(imported){$('loop').value='gpx';return drawTrack()}
+  $('key').innerHTML='<span class="k" style="background:#ff675f"></span>To film <span class="k" style="background:#f6bd47"></span>GPS pass <span class="k" style="background:#30d158"></span>Reviewed';
   D.loops.forEach((l,k)=>{if(cur>=0&&k!==cur)return;
     LL.polyline(l.line,{color:'#444',weight:3,opacity:.55,dashArray:'6 7',renderer:ren}).addTo(gRoute);
     let acc=0;for(let i=1;i<l.line.length;i++){acc+=ft(l.line[i-1],l.line[i]);if(acc>500){acc=0;const b=bear(l.line[i-1],l.line[i]);
       LL.marker(l.line[i],{interactive:false,keyboard:false,icon:LL.divIcon({className:'ar',html:`<svg viewBox="0 0 20 20" style="transform:translate(-50%,-50%) rotate(${b}deg)"><path d="M10 2l7 14-7-4-7 4z" fill="#444"/></svg>`,iconSize:[0,0]})}).addTo(gRoute)}}
     LL.circleMarker(l.park,{radius:8,color:'#111',weight:3,fillColor:'#ffd400',fillOpacity:1,renderer:ren}).bindTooltip('Car '+l.id).addTo(gRoute)});
   D.st.forEach((s,si)=>{if(!inView(si))return;const dn=stDone(si);
-    LL.polyline(s.line,{color:dn?'#30d158':'#d7261e',weight:dn?5:8,opacity:dn?.85:.95,lineCap:'round',renderer:ren}).addTo(dn?gDone:gRed);
+    LL.polyline(s.line,{color:dn?(s.pts.every((_,j)=>s.done[j])?'#30d158':'#f6bd47'):'#d7261e',weight:dn?5:8,opacity:dn?.85:.95,lineCap:'round',renderer:ren}).addTo(dn?gDone:gRed);
     if(!dn)s.pts.forEach((p,pi)=>{if(!ptDone(si,pi))LL.circleMarker(p,{radius:3,color:'#fff',weight:1,fillColor:'#7a0000',fillOpacity:1,renderer:ren}).addTo(gPts)})});
   summary();showNear()}
 function summary(){let n=0,f=0;D.st.forEach((s,si)=>{if(!inView(si))return;let left=0;s.pts.forEach((_,pi)=>{if(!ptDone(si,pi))left++});n+=left;
   if(left){for(let i=1;i<s.line.length;i++)f+=ft(s.line[i-1],s.line[i])}});
-  $('sum').innerHTML=`<b>${n} points</b> left · ${(f/5280).toFixed(1)} mi of red`}
+  $('sum').innerHTML=`<b>${n} left</b> · ${(f/5280).toFixed(1)} mi to film`}
 function nearestRed(q){let best=null,bd=1e18;D.st.forEach((s,si)=>{if(!inView(si)||stDone(si))return;
   for(const p of s.line){const d=ft(q,p);if(d<bd){bd=d;best={si,p,d}}}});return best}
-function showNear(){if(!D)return;if(!me){$('ntx').innerHTML='Waiting for GPS…';return}const n=nearestRed(me);
-  if(!n){$('ntx').innerHTML='All red done here 🎉<small>Pick another area at the top, or All.</small>';$('narr').style.visibility='hidden';return}
+function showNear(){if(!D)return;if(imported)return trackInfo();if(!me){$('ntx').innerHTML='Waiting for GPS…';return}const n=nearestRed(me);
+  if(!n){$('ntx').innerHTML='No red targets left<small>Pick another area at the top, or All.</small>';$('narr').style.visibility='hidden';return}
   $('narr').style.visibility='';const s=D.st[n.si];const b=bear(me,n.p);$('narr').style.transform=`rotate(${b-mapRot}deg)`;
   const side=s.side==='R'?'right':'left';
-  $('ntx').innerHTML=n.d<60?`You're on a red stretch<small>${esc(s.st||'this street')} · keep the camera on the ${side} side as you follow the arrows</small>`:`Nearest red: ${fmt(n.d)}<small>${esc(s.st||'')} · film the ${side}-hand side going with the arrows</small>`}
+  $('ntx').innerHTML=n.d<60?`Film ${side} side<small>${esc(s.st||'This street')} · follow arrows</small>`:`Next · ${fmt(n.d)}<small>${esc(s.st||'')} · film the ${side} side with arrows</small>`}
 // live coverage: a fix within 45 ft of a point and close to the red line (the right sidewalk)
-function cover(q,acc){if(acc>25)return;let ch=false;
-  D.st.forEach((s,si)=>{if(ft(q,s.line[0])>3000)return;let near=false;for(const p of s.pts)if(ft(q,p)<45){near=true;break}if(!near)return;
+function cover(q,acc){if(imported||!recOn||acc>25)return;let ch=false;
+  D.st.forEach((s,si)=>{if(!inView(si)||ft(q,s.line[0])>3000)return;let near=false;for(const p of s.pts)if(ft(q,p)<45){near=true;break}if(!near)return;
     if(lineD(q,s.line)>35)return;s.pts.forEach((p,pi)=>{if(!ptDone(si,pi)&&ft(q,p)<45){DONE[si+'_'+pi]=1;ch=true}})});
   if(ch){try{localStorage.setItem('sp_done20',JSON.stringify(DONE))}catch(e){};drawAll()}}
 
 // ---- recording and sync (track chunks, encrypted, to the private repo)
 let recOn=true;try{recOn=localStorage.getItem('sp_rec')!=='0'}catch(e){}
+$('rec').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('rec').click()}};
 let SID=new Date().toISOString().replace(/[:.]/g,'-'),buf=[],chunk=0,nPts=0,lastQ=null,lastRec=0;var syncMsg='';
-function showRec(){$('rec').textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');$('rec').classList.toggle('paused',!recOn)}
+function showRec(){$('rec').hidden=false;$('rec').textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');$('rec').classList.toggle('paused',!recOn)}
 $('rec').onclick=()=>{recOn=!recOn;try{localStorage.setItem('sp_rec',recOn?'1':'0')}catch(e){};flush(true);showRec()};
-function flush(force){if(!buf.length||(!force&&buf.length<60))return;const pts=buf.splice(0);
-  try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({loop:cur>=0?D.loops[cur].id:'all',pts}))}catch(e){}chunk++}
+function flush(force){if(!buf.length||(!force&&buf.length<60))return;const pts=buf.slice();
+  try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({loop:imported?'GPX':cur>=0?D.loops[cur].id:'all',pts}));buf.splice(0,pts.length);chunk++}catch(e){syncMsg='Storage full';showRec()}}
 setInterval(()=>flush(false),15000);
 let AKEY=null,syncing=false;const GHAPI='https://api.github.com/repos/gentecsol1/sp-ride/contents/tracks/';
 const ghTok=()=>{try{return localStorage.getItem('sp_gh')||''}catch(e){return ''}};
@@ -136,20 +196,131 @@ async function syncNow(){const tok=ghTok();if(!tok||!AKEY||syncing||!navigator.o
     for(const k of ks){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},AKEY,new TextEncoder().encode(localStorage.getItem(k))));
       const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);const name=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('')+'.bin';
       const r=await fetch(GHAPI+name,{method:'PUT',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},body:JSON.stringify({message:'update',content:b64(all)})});
-      if(r.ok||r.status===422)done[k]=1;else{err=r.status===401||r.status===403?'token rejected':'upload failed';break}}}catch(e){err='offline'}
+      if(r.ok)done[k]=1;else{err=r.status===401||r.status===403?'token rejected':'upload failed';break}}}catch(e){err='offline'}
   try{localStorage.setItem('sp_synced',JSON.stringify(done))}catch(e){}syncing=false;syncMsg=err?'☁ '+err:'☁ synced';showRec()}
 setInterval(()=>{flush(true);syncNow()},120000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){flush(true);syncNow()}});
 
-// ---- menu (kept small)
+let imported=null
+const resizeBar=()=>{
+  document.documentElement.style.setProperty('--base','calc(env(safe-area-inset-bottom) + '+($('near').offsetHeight+24)+'px)')
+  document.documentElement.style.setProperty('--status','calc(env(safe-area-inset-top) + '+(nav?$('dir'):$('top')).offsetHeight+'px + 14px)')
+}
+for(const id of ['near','dir','top'])new ResizeObserver(resizeBar).observe($(id))
+const overlay=LL.layerGroup().addTo(map)
+function historyView(){
+  flush(true)
+  const groups=new Map()
+  for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i)
+    if(!k.startsWith('sp_track_'))continue
+    try{
+      const pts=JSON.parse(localStorage.getItem(k)).pts
+      const id=k.slice(9,k.lastIndexOf('_'))
+      if(!groups.has(id))groups.set(id,[])
+      groups.get(id).push(...pts)
+    }catch{}
+  }
+  const rides=[...groups.values()].filter(a=>a.length).map(a=>a.sort((x,y)=>x[3]-y[3])).sort((a,b)=>b[0][3]-a[0][3])
+  $('pn').innerHTML='<h2>Ride history</h2><small>Stored on this device · approximate GPS distance</small><button id="back">Back to ride tools</button>'+(!rides.length?'<p>No recorded rides on this device yet.</p>':'')
+  $('back').onclick=panel
+  rides.forEach(pts=>{
+    let distance=0
+    for(let j=1;j<pts.length;j++)if(pts[j][3]-pts[j-1][3]<30000)distance+=ft(pts[j-1],pts[j])
+    const el=document.createElement('article')
+    el.innerHTML='<b>'+esc(new Date(pts[0][3]).toLocaleString())+'</b><small>'+(distance/5280).toFixed(2)+' mi · '+pts.length+' fixes · '+esc([...new Set(pts.map(p=>p[4]))].join(', '))+'</small><button>View on map</button>'
+    el.querySelector('button').onclick=()=>{
+      if(trLayer)map.removeLayer(trLayer)
+      showTr=true;trLayer=LL.polyline(pts.map(p=>p.slice(0,2)),{color:'#833de7',weight:5}).addTo(map)
+      $('pn').hidden=true;follow=false;$('ctr').classList.add('on');fitScreen(trLayer.getBounds())
+    }
+    $('pn').append(el)
+  })
+}
+function fitScreen(b){
+  if(!b.isValid())return
+  const sz=map.getSize()
+  map.fitBounds(b,{padding:[Math.max(0,(sz.x-innerWidth)/2+34),Math.max(0,(sz.y-innerHeight)/2+Math.min(160,innerHeight*.3))],maxZoom:19})
+}
+function openTrack(text){
+  const xml=new DOMParser().parseFromString(text,'application/xml')
+  const xy=n=>{
+    if(!n.hasAttribute('lat')||!n.hasAttribute('lon'))throw Error()
+    const p=[Number(n.getAttribute('lat')),Number(n.getAttribute('lon'))]
+    if(!p.every(Number.isFinite)||Math.abs(p[0])>90||Math.abs(p[1])>180)throw Error()
+    return p
+  }
+  const lines=[...xml.querySelectorAll('trkseg')].map(s=>[...s.querySelectorAll('trkpt')].map(xy)).filter(l=>l.length>1)
+  const points=[...xml.querySelectorAll('wpt')].map(w=>({p:xy(w),name:w.querySelector('name')?.textContent||'Target',desc:w.querySelector('desc')?.textContent||''}))
+  const stops=points.filter(s=>!(/ park$/i.test(s.name)))
+  if(xml.querySelector('parsererror')||!lines.length||!stops.length)throw Error()
+  if(nav)$('go').click()
+  flush(true);imported={lines,points,stops,i:0}
+  if(me){closestStop();if(ft(me,stops[imported.i].p)>300)imported.i=0}
+  $('pn').hidden=true;drawAll();fit()
+}
+function closestStop(){
+  if(!imported||!me)return
+  const a=imported.stops
+  imported.i=a.reduce((n,s,j)=>ft(me,s.p)<ft(me,a[n].p)?j:n,0)
+}
+function trackInfo(){
+  const {stops,i}=imported,s=stops[i]
+  $('sum').innerHTML='<b>Stop '+(i+1)+' / '+stops.length+'</b>'
+  $('ntx').innerHTML=esc(s.name)+'<small>'+esc(s.desc)+(me?' · '+fmt(ft(me,s.p)):'')+'</small>'
+  $('narr').style.visibility=me?'':'hidden'
+  if(me)$('narr').style.transform='rotate('+(bear(me,s.p)-mapRot)+'deg)'
+}
+function drawTrack(){
+  overlay.clearLayers()
+  const {lines,points,stops,i}=imported
+  LL.polyline(lines,{color:'#fff',weight:9,renderer:ren}).addTo(overlay)
+  LL.polyline(lines,{color:'#2166cc',weight:5,renderer:ren}).addTo(overlay)
+  points.forEach(s=>{
+    const park=/ park$/i.test(s.name)
+    const m=LL.circleMarker(s.p,{radius:park?8:5,color:'white',weight:1.5,fillOpacity:1,fillColor:park?'#172d38':s.name.includes(' Z ')?'#ea8600':'#d7261e',renderer:ren}).addTo(overlay)
+    if(!park)m.on('click',()=>{imported.i=stops.indexOf(s);drawTrack()})
+  })
+  LL.circleMarker(stops[i].p,{radius:12,color:'#102d35',fill:false,weight:4,interactive:false,renderer:ren}).addTo(overlay)
+  $('go').textContent=i===stops.length-1?'End':'Next'
+  $('key').textContent='Red core · Orange close-up'
+  trackInfo()
+}
+function closeTrack(){
+  flush(true);imported=null;overlay.clearLayers();$('loop').value=cur;$('go').textContent='Go';drawAll();fit()
+}
+function trackTools(){
+  $('dismiss').onclick=()=>$('pX').click()
+  $('history').onclick=historyView
+  $('file').onchange=async e=>{
+    const file=e.target.files[0];if(!file)return
+    try{if(file.size>8000000)throw Error();openTrack(await file.text())}
+    catch{$('msg').textContent='Choose one loop GPX with a track and numbered waypoints.'}
+  }
+  $('import').onclick=()=>$('file').click()
+  $('overview').onclick=()=>{$('pn').hidden=true;fit()}
+  if(!imported)return
+  $('leave').onclick=()=>{$('pn').hidden=true;closeTrack()}
+  $('previous').onclick=()=>{imported.i=Math.max(0,imported.i-1);drawTrack();$('pn').hidden=true}
+  $('closest').onclick=()=>{closestStop();drawTrack();$('pn').hidden=true}
+}
+
 let showTr=false;let trLayer=null;
 function myTracks(){const P=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'))P.push(JSON.parse(localStorage.getItem(k)).pts)}}catch(e){}return P.map(p=>p.map(x=>[x[0],x[1]]))}
-function panel(){const t=ghTok();$('pn').innerHTML=`<b style="font-size:20px">Menu</b> <small style="color:#777">v21 line map + Go</small>
+function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><small>SANTA PAULA</small><h2>Ride tools</h2></div><button id="dismiss" aria-label="Close">×</button></div>
+  <div id="geo">Amber means GPS pass. Check the footage to confirm visibility.</div>
+  <button id="overview">Fit route to screen</button>
+  <input id="file" type="file" accept=".gpx,application/gpx+xml" hidden>
+  <button id="import" class="dark">Open a GPX loop</button><div id="msg" role="alert"></div>
+  <small>Choose one loop. GPX stays on this screen until you exit or reload.</small>
+  ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Return to saved map</button>':''}
+  <button id="history">Ride history</button>
+
   <button id="pTr">${showTr?'Hide':'Show'} my recorded tracks</button>
   <button id="pSy">Sync now</button>
-  <p style="margin:10px 2px 4px">Auto-sync token ${t?'saved ✓ (paste only to replace)':'not set'}:</p><input id="pTk" type="password" autocomplete="off" placeholder="${t?'Token saved ✓':'github_pat_…'}">
+  <details><summary>Encrypted sync settings</summary><p style="margin:10px 2px 4px">Auto-sync token ${t?'saved ✓ (paste only to replace)':'not set'}:</p><input id="pTk" type="password" autocomplete="off" placeholder="${t?'Token saved ✓':'github_pat_…'}">
   <button id="pSv">Save token</button>${t?'<button id="pOff">Turn off auto-sync</button>':''}
-  <button id="pX" class="dark">Close</button>`;$('pn').hidden=false;
+  </details><button id="pX" class="dark">Close</button>`;$('pn').hidden=false;$('pn').scrollTop=0;trackTools();
   $('pX').onclick=()=>{$('pTk').value='';$('pn').hidden=true};
   $('pTr').onclick=()=>{showTr=!showTr;if(trLayer){map.removeLayer(trLayer);trLayer=null}if(showTr)trLayer=LL.polyline(myTracks(),{color:'#bf5af2',weight:3,opacity:.8,renderer:ren}).addTo(map);panel()};
   $('pSy').onclick=()=>{flush(true);syncNow()};
@@ -165,7 +336,7 @@ let nav=false,tgt=null,R=null,rLine=null,rCase=null,offT=0,lastFetch=0,fetching=
 function pickTarget(){let best=null,bd=1e18;D.st.forEach((s,si)=>{if(!inView(si)||stDone(si))return;const d=ft(me,s.line[0]);if(d<bd){bd=d;best=si}});return best}
 async function fetchRoute(){if(!me||tgt==null||fetching)return;fetching=true;lastFetch=Date.now();const t=D.st[tgt].line[0];
   try{const u=`https://api.mapbox.com/directions/v5/mapbox/walking/${me[1]},${me[0]};${t[1]},${t[0]}?steps=true&geometries=geojson&overview=full&access_token=${MBX}`;
-    const j=await (await fetch(u)).json();const r=j.routes&&j.routes[0];if(!r)throw 0;
+    const requested=tgt;const j=await (await fetch(u)).json();if(!nav||requested!==tgt||imported)return;const r=j.routes&&j.routes[0];if(!r)throw 0;
     const steps=r.legs[0].steps.map(st=>({ins:st.maneuver.instruction,type:st.maneuver.type,mod:st.maneuver.modifier||'straight',at:[st.maneuver.location[1],st.maneuver.location[0]],name:st.name}));
     R={line:r.geometry.coordinates.map(c=>[c[1],c[0]]),steps};
     if(!rLine){rCase=LL.polyline([],{color:'#fff',weight:12,renderer:ren}).addTo(gMe);rLine=LL.polyline([],{color:'#0a84ff',weight:8,renderer:ren}).addTo(gMe)}
@@ -174,11 +345,11 @@ async function fetchRoute(){if(!me||tgt==null||fetching)return;fetching=true;las
   fetching=false;showDir()}
 function arrow(k){$('darr').innerHTML=`<path d="${AR[k]||AR.straight}" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`}
 function showDir(){if(!nav)return;$('dir').hidden=false;$('top').style.visibility='hidden';
-  if(tgt==null){$('dir').className='card';arrow('flag');$('dd').textContent='All red done here';$('di').textContent='Pick another area, or All';$('ds').textContent='';return}
+  if(tgt==null){$('dir').className='card';arrow('flag');$('dd').textContent='No red targets left';$('di').textContent='Pick another area, or All';$('ds').textContent='';return}
   const s=D.st[tgt],side=s.side==='R'?'RIGHT':'LEFT';
   const onIt=me&&lineD(me,s.line)<60;
   if(onIt){$('dir').className='card film';arrow('straight');let end=0;for(let i=1;i<s.line.length;i++)end+=ft(s.line[i-1],s.line[i]);
-    $('dd').textContent='Film '+side+' side';$('di').textContent=(s.st||'this street')+' · ride the red to its end';$('ds').textContent='Turns green when done, then the next one starts';return}
+    $('dd').textContent='Film '+side+' side';$('di').textContent=(s.st||'this street')+' · ride the red to its end';$('ds').textContent='Amber shows a GPS pass · verify the footage later';return}
   $('dir').className='card';
   if(!R){arrow('straight');$('dd').textContent=me?fmt(ft(me,s.line[0])):'';$('di').textContent='Getting directions…';$('ds').textContent='Then film the '+side.toLowerCase()+' side of '+(s.st||'the street');return}
   // where am I on the route
@@ -193,14 +364,16 @@ function showDir(){if(!nav)return;$('dir').hidden=false;$('top').style.visibilit
 function navTick(){if(!nav||!D)return;
   if(tgt==null||stDone(tgt)){const n=pickTarget();if(n!==tgt){tgt=n;R=null;if(rLine){rLine.setLatLngs([]);rCase.setLatLngs([])}if(tgt!=null)fetchRoute()}}
   showDir()}
-$('go').onclick=()=>{nav=!nav;$('go').textContent=nav?'Stop':'Go';$('go').classList.toggle('stop',nav);
-  if(nav){if(!me){nav=false;$('go').textContent='Go';$('ntx').textContent='Waiting for GPS…';return}follow=true;$('ctr').classList.remove('on');tgt=null;navTick()}
+$('go').onclick=()=>{
+  if(imported){if(imported.i+1>=imported.stops.length){panel();return}imported.i++;drawTrack();return}
+  nav=!nav;$('go').textContent=nav?'Stop':'Go';$('go').classList.toggle('stop',nav);
+  if(nav){if(!me){nav=false;$('go').classList.remove('stop');$('go').textContent='Go';$('ntx').textContent='Waiting for GPS…';return}follow=true;$('ctr').classList.remove('on');tgt=null;navTick()}
   else{$('dir').hidden=true;$('top').style.visibility='';R=null;tgt=null;if(rLine){rLine.setLatLngs([]);rCase.setLatLngs([])}}};
 // ---- GPS
 function onPos(p){const q=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy,t=Date.now();
   gpsCourse=(p.coords.speed>1.5&&p.coords.heading!=null&&!isNaN(p.coords.heading))?p.coords.heading:null;
   if(lastQ&&ft(lastQ,q)>8)heading=bear(lastQ,q);
-  if(!lastQ||ft(lastQ,q)>8||t-lastRec>5000){lastRec=t;if(recOn){buf.push([+q[0].toFixed(5),+q[1].toFixed(5),Math.round(acc),t,cur>=0?D.loops[cur].id:'all',0]);nPts++;if(trail)trail.addLatLng(q)}showRec()}
+  if(!lastQ||ft(lastQ,q)>8||t-lastRec>5000){lastRec=t;if(recOn){buf.push([+q[0].toFixed(5),+q[1].toFixed(5),Math.round(acc),t,imported?'GPX':cur>=0?D.loops[cur].id:'all',0]);nPts++;if(trail)trail.addLatLng(q)}showRec()}
   lastQ=q;me=q;
   if(!meDot)meDot=LL.marker(q,{interactive:false,zIndexOffset:1000,icon:LL.divIcon({className:'puck',html:'<svg viewBox="0 0 40 40"><path d="M20 2l9 16H11z" fill="#0a84ff" opacity=".55"/><circle cx="20" cy="20" r="9" fill="#0a84ff" stroke="#fff" stroke-width="4"/></svg>',iconSize:[40,40],iconAnchor:[20,20]})}).addTo(gMe);else meDot.setLatLng(q);
   if(!trail)trail=LL.polyline([q],{color:'#1a73e8',weight:3,opacity:.6,renderer:ren}).addTo(gMe);
@@ -211,8 +384,8 @@ let wid=null;function startGPS(){if(!navigator.geolocation){$('gps').textContent
   wid=navigator.geolocation.watchPosition(onPos,e=>{$('gps').innerHTML=e.code===1?'Location blocked · <b>tap</b>':'No GPS fix · <b>tap</b>';if(e.code!==1)setTimeout(startGPS,5000)},{enableHighAccuracy:true,maximumAge:1000})}
 $('gps').onclick=startGPS;
 $('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');if(me)map.setView(me,Math.max(map.getZoom(),17))};
-$('loop').onchange=e=>{cur=+e.target.value;try{localStorage.setItem('sp_area',cur)}catch(x){};drawAll();fit()};
-function fit(){const b=LL.latLngBounds([]);D.st.forEach((s,si)=>{if(inView(si))s.line.forEach(p=>b.extend(p))});if(b.isValid()){follow=false;$('ctr').classList.add('on');map.fitBounds(b,{padding:[30,30]})}}
+$('loop').onchange=e=>{if(e.target.value==='gpx'){e.target.value=cur;panel();return}if(imported){flush(true);imported=null;overlay.clearLayers();$('go').textContent='Go'}flush(true);cur=+e.target.value;try{localStorage.setItem('sp_area',cur)}catch(x){};drawAll();fit()};
+function fit(){if(!D)return;const b=LL.latLngBounds([]);if(imported)imported.lines.forEach(l=>l.forEach(p=>b.extend(p)));else D.st.forEach((s,si)=>{if(inView(si))s.line.forEach(p=>b.extend(p))});if(b.isValid()){follow=false;$('ctr').classList.add('on');fitScreen(b)}}
 async function getData(){let k=(location.hash.match(/k=([\w-]+)/)||[])[1];
   try{if(k)localStorage.setItem('sp_key',k);else k=localStorage.getItem('sp_key')}catch(e){}if(!k)throw new Error('nokey');
   const raw=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4)),c=>c.charCodeAt(0));
@@ -222,8 +395,9 @@ async function getData(){let k=(location.hash.match(/k=([\w-]+)/)||[])[1];
 getData().then(o=>{MBX=o.mbx;initBase();D={loops:o.loops,st:o.st};
   if(o.ver!==localStorage.getItem('sp_ver20')){DONE={};try{localStorage.setItem('sp_done20','{}');localStorage.setItem('sp_ver20',o.ver)}catch(e){}}
   $('loop').innerHTML='<option value="-1">All</option>'+D.loops.map((l,k)=>`<option value="${k}">${esc(l.id)}</option>`).join('');
+  $('loop').add(new Option('GPX','gpx'));
   try{const a=localStorage.getItem('sp_area');if(a!==null&&+a<D.loops.length)cur=+a}catch(e){}$('loop').value=cur;
-  drawAll();map.setView(D.loops[0].park,15);startGPS();showRec();syncNow();if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})
+  $('loop').disabled=false;$('menu').disabled=false;$('go').disabled=false;drawAll();map.setView(D.loops[0].park,15);startGPS();showRec();syncNow();if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})
 }).catch(e=>{$('sum').textContent=e.message==='nokey'?'Open this page from your private link.':'Could not load. Reload to try again.'});
 setTimeout(()=>map.invalidateSize(),50);
 }
