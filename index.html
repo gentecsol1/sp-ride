@@ -730,14 +730,14 @@ function historyPoints(record){
 function fieldMenu(){
   const menus=$('loop')
   menus.innerHTML=''
-  for(const name of ['Core','Expanded','Original map']){
+  for(const name of ['Core R','Core P','Expanded','Original map']){
     const group=document.createElement('optgroup')
-    group.label=name
+    group.label=name==='Core R'?'Core · 5 combined rides':name==='Core P'?'Core · 13 individual rides':name
     if(name==='Original map'){
       group.append(new Option('All areas','-1'))
       D.loops.forEach((p,i)=>group.append(new Option('Map '+p.id,String(i))))
     }else{
-      for(const id of Object.keys(library).filter(id=>id.startsWith(name+' '))){
+      for(const id of Object.keys(library).filter(id=>id.startsWith(name==='Expanded'?'Expanded ':name))){
         group.append(new Option(library[id].name,id))
       }
     }
@@ -748,7 +748,7 @@ function fieldMenu(){
 }
 async function loadField(){
   try{
-    const r=await fetch('field-v3.enc',{cache:'no-cache'})
+    const r=await fetch('field-v4.enc',{cache:'no-cache'})
     if(!r.ok)throw Error()
     const b=new Uint8Array(await r.arrayBuffer())
     const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},AKEY,b.slice(12))
@@ -756,9 +756,13 @@ async function loadField(){
     for(const mode of ['Expanded','Core'])for(let i=1;i<=13;i++){
       if(!routes[mode+' P'+i]?.name||!routes[mode+' P'+i]?.plan?.passes?.length)throw Error()
     }
+    for(let i=1;i<=5;i++){
+      const ride=routes['Core R'+i]
+      if(!ride?.name||ride.plan?.marks?.length!==ride.points)throw Error()
+    }
     library=orderedLibrary(routes)
     fieldMenu()
-    let id='Core P1'
+    let id='Core R1'
     try{id=selectedRide()||id}catch{}
     if(library[id]&&!imported&&!nav)openTrack(library[id].xml,id)
   }catch{
@@ -796,7 +800,7 @@ function closestStop(){
   imported.i=a.reduce((n,s,j)=>ft(me,s.p)<ft(me,a[n].p)?j:n,0)
 }
 function stopLabel(s){
-  const m=/^P\d+-\d+\s+([A-Z])\s+(\w+)\s+#(\d+)/.exec(s.name||''),parts=(s.desc||'').split(' / ')
+  const m=/^[PR]\d+-\d+\s+([A-Z])\s+(\w+)\s+#(\d+)/.exec(s.name||''),parts=(s.desc||'').split(' / ')
   const ab=t=>String(t||'').replace(/\bStreet\b/,'St').replace(/\bAvenue\b/,'Ave').replace(/\bBoulevard\b/,'Blvd').replace(/\bDrive\b/,'Dr').replace(/\bRoad\b/,'Rd').replace(/\bLane\b/,'Ln').replace(/\bCourt\b/,'Ct').replace(/\bPlace\b/,'Pl').replace(/^(North|South|East|West) /,x=>x[0]+' ')
   if(!m)return {title:s.name||'Target',sub:s.desc||''}
   const side=parts[1]||m[2],what=parts.slice(2).join(' / ')||'Point'
@@ -871,7 +875,7 @@ function trackTools(){
 let showTr=false;let trLayer=null;
 function myTracks(){const P=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'))P.push(JSON.parse(localStorage.getItem(k)).pts)}}catch(e){}return P.map(p=>p.map(x=>[x[0],x[1]]))}
 function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><small>SANTA PAULA</small><h2>Ride tools</h2></div><button id="dismiss" aria-label="Close">×</button></div>
-  ${imported?.id?`<div id="geo"><b>${esc(library[imported.id].name)}</b><br>Park and return at ${esc(library[imported.id].parking)}.<br>First filming street · ${esc(library[imported.id].first)}<br>Last filming street · ${esc(library[imported.id].last)}<br><br>Follow one highlighted sidewalk at a time. Crossings and sidewalk paths are estimates. Confirm access on site.</div>
+  ${imported?.id?`<div id="geo"><b>${esc(library[imported.id].name)}</b><br>${imported.id.startsWith('Core R')?library[imported.id].points+' targets · '+(Number(imported.id.slice(6))<=3?'Day 1':'Day 2')+'<br>':''}Park and return at ${esc(library[imported.id].parking)}.<br>First filming street · ${esc(library[imported.id].first)}<br>Last filming street · ${esc(library[imported.id].last)}<br><br>Follow one highlighted sidewalk at a time. Crossings and sidewalk paths are estimates. Confirm access on site.</div>
   <button id="guide_nearest" class="dark">Start from nearest stretch</button>
   <div class="pair"><button id="guide_resume">From selected stop</button><button id="guide_first">From beginning</button></div>
   <div class="pair"><button id="guide_car">Return to parking</button><button id="voice">${voiceOn?'Voice on':'Voice off'}</button></div>
@@ -883,7 +887,7 @@ function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><sma
   ${!library?'<button id="retryField">Retry built-in routes</button>':''}
   <input id="file" type="file" accept=".gpx,application/gpx+xml" hidden>
   <button id="import">Open another GPX file</button><div id="msg" role="alert"></div>
-  <small>Use the top selector for built-in loops. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
+  <small>Use Core R1–R5 for the combined rides. They cover the same targets as Core P1–P13. Progress is separate. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
   ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Original map</button>':''}
   <button id="history">Ride history</button>
 
