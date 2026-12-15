@@ -577,7 +577,7 @@ function loopCue(g,m,q,now){
   const action=check?'Check crossing':kind==='return'?'Return along this sidewalk':next?'Turn '+kind+(after?' onto '+after.street:''):'Finish loop'
   let line=focus?(p?'Film ':'Next · ')+focus.side+' sidewalk':'Return to start'
   let info=focus?focus.street+' · '+(p?fmt(Math.max(10,p.end-d))+' remaining':fmt(focus.start-d)+' ahead'):'Follow the marked route'
-  if(p)info+=' · #'+imported.stops[i].name.split('#').pop()
+  if(p)info+=' · '+stopLabel(imported.stops[i]).title
   if(check&&to<30){line='Check the crossing';info=next.after?'Next · '+label(next.after):'Confirm access before continuing'}
   $('ntx').innerHTML=esc(line)+'<small>'+esc(info)+'</small>'
   $('narr').style.visibility='hidden'
@@ -764,11 +764,18 @@ function closestStop(){
   const a=imported.stops
   imported.i=a.reduce((n,s,j)=>ft(me,s.p)<ft(me,a[n].p)?j:n,0)
 }
+function stopLabel(s){
+  const m=/^P\d+-\d+\s+([A-Z])\s+(\w+)\s+#(\d+)/.exec(s.name||''),parts=(s.desc||'').split(' / ')
+  const ab=t=>String(t||'').replace(/\bStreet\b/,'St').replace(/\bAvenue\b/,'Ave').replace(/\bBoulevard\b/,'Blvd').replace(/\bDrive\b/,'Dr').replace(/\bRoad\b/,'Rd').replace(/\bLane\b/,'Ln').replace(/\bCourt\b/,'Ct').replace(/\bPlace\b/,'Pl').replace(/^(North|South|East|West) /,x=>x[0]+' ')
+  if(!m)return {title:s.name||'Target',sub:s.desc||''}
+  const side=parts[1]||m[2],what=parts.slice(2).join(' / ')||'Point'
+  return {title:what,sub:ab(parts[0])+' · '+side+' side · '+(m[1]==='Z'?'close-up':'core')+' · ID '+m[3]}
+}
 function trackInfo(){
   if(guide&&!guide.connector&&!guide.dest)return
   const {stops,i}=imported,s=stops[i]
   $('sum').innerHTML='<b>Stop '+(i+1)+' / '+stops.length+'</b>'
-  $('ntx').innerHTML=esc(s.name)+'<small>'+esc(s.desc)+(me?' · '+fmt(ft(me,s.p)):'')+'</small>'
+  {const L=stopLabel(s);$('ntx').innerHTML=esc(L.title)+'<small>'+esc(L.sub)+(me?' · '+fmt(ft(me,s.p)):'')+'</small>'}
   $('narr').style.visibility=me?'':'hidden'
   if(me)$('narr').style.transform='rotate('+(bear(me,s.p)-mapRot)+'deg)'
 }
