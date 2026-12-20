@@ -846,7 +846,7 @@ function fieldMenu(){
   menus.add(new Option('Open GPX…','gpx'))
   menus.value=imported?.id||(imported?'gpx':String(cur))
 }
-const auditEdits={"Audit A1":{"drop":[3,4,37,38,39,48,67,83,97,107,120,124,125,126,129,138,148,175,185,186,189,190],"cuts":[[235,246]]},"Audit A2":{"drop":[17,36,47,72,85,120,143],"cuts":[]},"Audit A3":{"drop":[27,44,53,56,57,59,68,69,75,83,89,113,118,126],"cuts":[[226,236],[237,247],[406,412]]},"Audit A4":{"drop":[5,10,13,14,15,20,22,23,24,25,37,38,50,56,58,59,61,62,63,66,67,68,69,70,72,73,74,81,109,116],"cuts":[]},"Audit A5":{"drop":[0,29,36,47,71,85,87,96,125,150,157,162,165,170,193,206,209],"cuts":[]},"Audit A6":{"drop":[43,48,53,63,65,83,84,85,87,88,103,104,111,150,152,155,156,161,162,170,171,174,199,200],"cuts":[]},"Audit A7":{"drop":[12,14,16,17,20],"cuts":[]}}
+const auditEdits={"Audit A1":{"drop":[3,4,37,38,39,48,67,83,97,107,120,124,125,126,129,138,148,175,185,186,189,190],"cuts":[[235,246]]},"Audit A2":{"drop":[17,36,47,72,85,120,137,143],"cuts":[]},"Audit A3":{"drop":[0,23,27,28,44,53,56,57,59,63,65,68,69,70,73,75,83,89,113,118,126],"cuts":[[226,236],[237,247],[406,412]]},"Audit A4":{"drop":[4,5,10,13,14,15,20,22,23,24,25,37,38,50,56,58,59,61,62,63,66,67,68,69,70,72,73,74,81,99,109,116],"cuts":[]},"Audit A5":{"drop":[0,29,36,47,71,85,87,96,125,150,157,162,165,170,193,206,209],"cuts":[]},"Audit A6":{"drop":[32,43,48,53,63,65,83,84,85,87,88,103,104,111,150,152,155,156,161,162,170,171,174,199,200],"cuts":[]},"Audit A7":{"drop":[12,14,16,17,20],"cuts":[]}}
 const trimMaps=new Map()
 function trimAudit(routes){
   for(const [id,{drop,cuts}] of Object.entries(auditEdits)){
@@ -1069,7 +1069,7 @@ function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><sma
   ${!library?'<button id="retryField">Retry built-in routes</button>':''}
   <input id="file" type="file" accept=".gpx,application/gpx+xml" hidden>
   <button id="import">Open another GPX file</button><div id="msg" role="alert"></div>
-  <small>A1–A6 cover 928 filming points from Main &amp; 7th. A7 is an optional loop for 18 scattered shots. These rides are provisional while review continues. Green shows GPS travel only. D rides remain in the archive. Earlier routes and progress are in the archive. Check posted signs and crossings. Walk on sidewalks. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
+  <small>A1–A6 cover 917 filming points from Main &amp; 7th. A7 is an optional loop for 18 scattered shots. These rides are provisional while review continues. Green shows GPS travel only. D rides remain in the archive. Earlier routes and progress are in the archive. Check posted signs and crossings. Walk on sidewalks. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
   ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Original map</button>':''}
   <button id="history">Ride history</button>
 
