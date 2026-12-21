@@ -611,9 +611,9 @@ function preparePasses(g,start=0){
       const from=Math.max(0,a*k+shift),to=Math.min(L,b*k+shift)
       if(to>from)g.walk.push({start:from,end:to})
     }
-    for(const [a,b] of data.crossings){
+    for(const [a,b,around] of data.crossings){
       const from=a*k+shift,to=b*k+shift
-      if(to>0&&from<L)g.checks.push({at:Math.max(0,from),end:to,kind:'flag',text:'Check crossing'})
+      if(to>0&&from<L)g.checks.push({at:Math.max(0,from),end:to,around,kind:'flag',text:around?'Turn around if safe':'Check crossing'})
     }
   }
   g.main.path.turns=g.main.path.turns.filter(t=>!g.checks.some(c=>t.at>=c.at-24&&t.at<=c.end+24))
@@ -651,7 +651,7 @@ function loopCue(g,m,q,now){
   const check=next?.end!=null
   const kind=next?.kind||'flag'
   const after=next&&g.passes.find(x=>Math.abs(x.start-next.at)<32)
-  const action=check?'Check crossing':kind==='return'?'Return on the same sidewalk when safe':next?'Turn '+kind+(after?' onto '+after.street:''):'Finish route'
+  const action=next?.around?'Turn around if safe':check?'Check crossing':kind==='return'?'Return on the same sidewalk when safe':next?'Turn '+kind+(after?' onto '+after.street:''):'Finish route'
   let line=focus?(p?'Film ':'Next · ')+sidewalk(focus):'Continue to parking'
   let info=focus?focus.street+' · '+(p?fmt(Math.max(10,p.end-d))+' remaining':fmt(focus.start-d)+' ahead'):'Follow the marked route'
   if(p)info+=' · '+stopLabel(imported.stops[i]).title
@@ -660,7 +660,7 @@ function loopCue(g,m,q,now){
     info=fmt(walk.end-d)+' · Dead-end access · No filming required'
   }
   if(check&&to<30){
-      line='Check the crossing'
+      line=next.around?'Check access · return on opposite side':'Check the crossing'
       info=next.after?(next.after===p?'Continue filming · ':'Next · ')+label(next.after):'Confirm access before continuing'
     }
   $('ntx').innerHTML=esc(line)+'<small>'+esc(info)+'</small>'
@@ -680,7 +680,7 @@ function loopCue(g,m,q,now){
     if(!g.said.has(key)){
       const sideCue=check&&next.after&&next.after!==p?' Next, film the '+sidewalk(next.after)+'.':''
       const walkAfter=g.walk.some(x=>Math.abs(x.start-(next.end||next.at))<4)
-        const text=check?'Check for a safe crossing.'+(walkAfter?' Walk facing traffic.':sideCue):kind==='return'?(walkAfter?'Walk back on this sidewalk, facing traffic.':'When safe, walk back on this sidewalk.'):action+'.'
+        const text=next.around?'At the end, turn around only if safe and permitted. Return on the '+(next.after?.side||'opposite')+' sidewalk.':check?'Check for a safe crossing.'+(walkAfter?' Walk facing traffic.':sideCue):kind==='return'?(walkAfter?'Walk back on this sidewalk, facing traffic.':'When safe, walk back on this sidewalk.'):action+'.'
       if(say(key,text))g.said.add(key+'early')
     }
   }else if(p&&!g.said.has('film'+p.start)){
@@ -848,11 +848,12 @@ function fieldMenu(){
       const rideIds=Object.keys(library).filter(id=>id.startsWith(name==='Expanded'?'Expanded ':name))
       if(name==='Audit A')rideIds.sort((a,b)=>{const rank=id=>id==='Audit A2'?9:fieldOrder.indexOf(id);return rank(a)-rank(b)})
       for(const id of rideIds){
+        if(!archiveMode&&filmedRides.has(id))continue
         if(name==='Previous R'){
           try{if(!Number(readProgress('stop',id))&&!JSON.parse(readProgress('pass',id)||'[]').length&&selectedRide()!==id)continue}
           catch{continue}
         }
-        group.append(new Option(name==='Core T'?'Earlier '+library[id].name:(id==='Audit A5'?'Day 8 · review pending · ':id==='Audit A2'?'GPS covered · ':id==='Audit A1'?'Full · includes bank loop · ':id==='Audit A7'?'Optional · ':'')+library[id].name+(isCurrent(id)?' · '+library[id].miles+' mi · '+library[id].points+' points':''),id))
+        group.append(new Option(name==='Core T'?'Earlier '+library[id].name:(id==='Audit A5'?'GPS covered · Day 8 · ':id==='Audit A2'?'GPS covered · ':id==='Audit A1'?'Full · includes bank loop · ':id==='Audit A7'?'Optional · ':'')+library[id].name+(isCurrent(id)?' · '+library[id].miles+' mi · '+library[id].points+' points':''),id))
       }
     }
     if(name!=='Previous R'||group.children.length)menus.append(group)
@@ -862,6 +863,42 @@ function fieldMenu(){
 }
 const auditEdits={"Audit A1":{"drop":[3,4,37,38,39,46,48,67,83,97,107,120,124,125,126,129,138,139,148,175,185,186,189,190],"cuts":[[235,246]]},"Audit A2":{"drop":[17,36,47,72,85,90,120,137,143,144,147],"cuts":[]},"Audit A3":{"drop":[0,23,27,28,44,53,56,57,59,63,65,68,69,70,73,75,83,89,113,118,126],"cuts":[[226,236],[237,247],[406,412]]},"Audit A4":{"drop":[4,5,10,13,14,15,20,22,23,24,25,29,37,38,42,50,56,58,59,61,62,63,66,67,68,69,70,72,73,74,76,81,99,109,116],"cuts":[]},"Audit A5":{"drop":[0,2,20,29,36,39,47,55,71,85,87,96,125,150,157,162,165,170,193,206,209],"cuts":[]},"Audit A6":{"drop":[32,43,48,53,63,65,83,84,85,87,88,103,104,111,150,152,155,156,161,162,170,171,174,195,196,199,200],"cuts":[]},"Audit A7":{"drop":[12,14,16,17,20],"cuts":[]}}
 const trimMaps=new Map()
+const filmedRides=new Set(['Audit A2','Audit A5'])
+const activeRide=id=>isCurrent(id)&&!filmedRides.has(id)
+const defaultRide=()=>library['Audit A8']?'Audit A8':fieldOrder.find(id=>activeRide(id)&&library[id])
+const endMaps=new Map()
+function endLoops(routes){
+ for(const id of fieldOrder){
+  const r=routes[id],p=r.plan
+  const v=[...r.xml.matchAll(/<trkpt lat="([^"]+)" lon="([^"]+)"\/>/g)].map(m=>[+m[1],+m[2]])
+  const d=[0],cuts=[]
+  for(let i=1;i<v.length;i++)d.push(d[i-1]+ft(v[i-1],v[i]))
+  for(let i=1;i<p.passes.length;i++){
+   const a=p.passes[i-1],b=p.passes[i],x=a.end,y=b.start
+   if(a.block!==b.block||a.street!==b.street||a.side===b.side||y-x<100||![61,254,163,269,136,138,793,852,699,879,559,632,603,713,596].includes(a.block))continue
+   const s=d.findIndex(t=>Math.abs(t-x)<.1),e=d.findIndex(t=>Math.abs(t-y)<.1)
+   if(s<0||e<=s+1||!p.turns.some(t=>Math.abs(t-x)<.1)||!p.turns.some(t=>Math.abs(t-y)<.1)||p.marks.some(t=>t>x+.1&&t<y-.1))continue
+   const width=ft(v[s],v[e])
+   if(width>48||width<30)continue
+   cuts.push({s,e,x,y,width})
+  }
+  if(!cuts.length)continue
+  const shorten=t=>t-cuts.reduce((z,c)=>z+Math.max(0,Math.min(1,(t-c.x)/(c.y-c.x)))*(c.y-c.x-c.width),0)
+  const expand=t=>t+cuts.reduce((z,c)=>z+Math.max(0,Math.min(1,(t-shorten(c.x))/c.width))*(c.y-c.x-c.width),0)
+  endMaps.set(id,{shorten,expand})
+  const ranges=xs=>cuts.reduce((list,{x,y})=>list.flatMap(([a,b])=>b<=x||a>=y?[[a,b]]:[...(a<x?[[a,x]]:[]),...(b>y?[[y,b]]:[])]),xs).map(pair=>pair.map(shorten))
+  let j=-1
+  r.xml=r.xml.replace(/<trkpt [^>]+\/>/g,w=>{j++;return cuts.some(c=>j>c.s&&j<c.e)?'':w})
+  p.turns=p.turns.filter(t=>!cuts.some(c=>t>=c.x-.1&&t<=c.y+.1)).map(shorten)
+  p.walk=ranges(p.walk)
+  p.crossings=ranges(p.crossings).concat(cuts.map(c=>[shorten(c.x),shorten(c.y),true])).sort((a,b)=>a[0]-b[0])
+  p.marks=p.marks.map(shorten)
+  p.passes=p.passes.map(a=>({...a,start:shorten(a.start),end:shorten(a.end)}))
+  p.length=shorten(p.length)
+  r.miles=+(p.length/5280).toFixed(2)
+  r.opposing=+(p.walk.reduce((z,[x,y])=>z+y-x,0)/5280).toFixed(2)
+ }
+}
 function addBankLoop(routes){
  const r=JSON.parse(JSON.stringify(routes['Audit A1'])),p=r.plan
  const verts=r=>[...r.xml.matchAll(/<trkpt lat="([^"]+)" lon="([^"]+)"\/>/g)].map(m=>[+m[1],+m[2]])
@@ -926,6 +963,7 @@ function trimAudit(routes){
 }
 // Saved coverage uses original route distances so later edits can reuse it.
 function originalRanges(id,list){
+  if(endMaps.has(id))list=list.map(pair=>pair.map(endMaps.get(id).expand))
   const map=trimMaps.get(id)
   if(!map)return list
   let out=list
@@ -939,7 +977,7 @@ function originalStop(id,i){return trimMaps.get(id)?.indices[i]??i}
 function currentProgress(kind,id,value){
   const map=trimMaps.get(id)
   if(!map||value===null)return value
-  if(kind==='pass')return JSON.stringify(map.ranges(JSON.parse(value)))
+  if(kind==='pass')return JSON.stringify(map.ranges(JSON.parse(value)).map(pair=>endMaps.has(id)?pair.map(endMaps.get(id).shorten):pair))
   const i=map.indices.findIndex(k=>k>=Number(value))
   return String(i<0?map.indices.length-1:i)
 }
@@ -968,11 +1006,11 @@ async function loadField(){
       const ride=routes['Audit A'+i]
       if(!ride?.name||ride.plan?.marks?.length!==ride.points)throw Error()
     }
-    trimAudit(routes);addBankLoop(routes);library=orderedLibrary(routes)
+    trimAudit(routes);addBankLoop(routes);endLoops(routes);library=orderedLibrary(routes)
     archiveMode=false;fieldMenu()
-    let id='Audit A2'
-    try{const last=selectedRide();if(isCurrent(last)&&library[last])id=last
-      if(!localStorage.getItem('sp_far_first_seen')&&['Audit A5','Audit A6'].includes(id))id='Audit A2'
+    let id=defaultRide()
+    try{const last=selectedRide();if(activeRide(last)&&library[last])id=last
+
       localStorage.setItem('sp_far_first_seen','1')}catch{}
     if(!imported&&!nav)openTrack(library[id].xml,id)
     $('loop').disabled=false;$('go').disabled=false
@@ -1064,7 +1102,7 @@ function trackTools(){
     if(guide||nav){$('voiceState').textContent='Stop guidance to change route lists.';return}
     archiveMode=!archiveMode
     fieldMenu()
-    if(!archiveMode&&(!imported?.id||!isCurrent(imported.id)))openTrack(library[fieldOrder[0]].xml,fieldOrder[0])
+    if(!archiveMode&&(!imported?.id||!activeRide(imported.id)))openTrack(library[defaultRide()].xml,defaultRide())
     $('pn').hidden=true
   }
   if(imported?.id){
