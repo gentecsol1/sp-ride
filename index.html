@@ -834,7 +834,7 @@ function historyPoints(record){
   return record.pts
 }
 let archiveMode=false
-function isCurrent(id){return /^Audit A[1-7]$/.test(id)}
+function isCurrent(id){return /^Audit A[1-8]$/.test(id)}
 function fieldMenu(){
   const menus=$('loop')
   menus.innerHTML=''
@@ -846,13 +846,13 @@ function fieldMenu(){
       D.loops.forEach((p,i)=>group.append(new Option('Map '+p.id,String(i))))
     }else{
       const rideIds=Object.keys(library).filter(id=>id.startsWith(name==='Expanded'?'Expanded ':name))
-      if(name==='Audit A')rideIds.sort((a,b)=>fieldOrder.indexOf(a)-fieldOrder.indexOf(b))
+      if(name==='Audit A')rideIds.sort((a,b)=>{const rank=id=>id==='Audit A2'?9:fieldOrder.indexOf(id);return rank(a)-rank(b)})
       for(const id of rideIds){
         if(name==='Previous R'){
           try{if(!Number(readProgress('stop',id))&&!JSON.parse(readProgress('pass',id)||'[]').length&&selectedRide()!==id)continue}
           catch{continue}
         }
-        group.append(new Option(name==='Core T'?'Earlier '+library[id].name:(id==='Audit A5'?'Day 8 · review pending · ':id==='Audit A2'?'Farthest · ':id==='Audit A7'?'Optional · ':'')+library[id].name+(isCurrent(id)?' · '+library[id].miles+' mi · '+library[id].points+' points':''),id))
+        group.append(new Option(name==='Core T'?'Earlier '+library[id].name:(id==='Audit A5'?'Day 8 · review pending · ':id==='Audit A2'?'GPS covered · ':id==='Audit A1'?'Full · includes bank loop · ':id==='Audit A7'?'Optional · ':'')+library[id].name+(isCurrent(id)?' · '+library[id].miles+' mi · '+library[id].points+' points':''),id))
       }
     }
     if(name!=='Previous R'||group.children.length)menus.append(group)
@@ -862,6 +862,33 @@ function fieldMenu(){
 }
 const auditEdits={"Audit A1":{"drop":[3,4,37,38,39,46,48,67,83,97,107,120,124,125,126,129,138,139,148,175,185,186,189,190],"cuts":[[235,246]]},"Audit A2":{"drop":[17,36,47,72,85,90,120,137,143,144,147],"cuts":[]},"Audit A3":{"drop":[0,23,27,28,44,53,56,57,59,63,65,68,69,70,73,75,83,89,113,118,126],"cuts":[[226,236],[237,247],[406,412]]},"Audit A4":{"drop":[4,5,10,13,14,15,20,22,23,24,25,29,37,38,42,50,56,58,59,61,62,63,66,67,68,69,70,72,73,74,76,81,99,109,116],"cuts":[]},"Audit A5":{"drop":[0,2,20,29,36,39,47,55,71,85,87,96,125,150,157,162,165,170,193,206,209],"cuts":[]},"Audit A6":{"drop":[32,43,48,53,63,65,83,84,85,87,88,103,104,111,150,152,155,156,161,162,170,171,174,195,196,199,200],"cuts":[]},"Audit A7":{"drop":[12,14,16,17,20],"cuts":[]}}
 const trimMaps=new Map()
+function addBankLoop(routes){
+ const r=JSON.parse(JSON.stringify(routes['Audit A1'])),p=r.plan
+ const verts=r=>[...r.xml.matchAll(/<trkpt lat="([^"]+)" lon="([^"]+)"\/>/g)].map(m=>[+m[1],+m[2]])
+ const v=verts(r),a=verts(routes['Audit A4']),b=verts(routes['Audit A7'])
+ const path=[...v.slice(0,31),...a.slice(33,38).reverse(),a[24],...b.slice(340,350),...v.slice(336,342),...v.slice(352)]
+ const d=[0]
+ for(let h=1;h<path.length;h++)d.push(d[h-1]+ft(path[h-1],path[h]))
+ const lo=d[30],hi=p.passes.find(x=>x.first===43)?.start,delta=hi-d[53]
+ if(!Number.isFinite(delta)||Math.abs(hi-37735.505)>1||Math.abs(d.at(-1)-p.length+delta)>1||Math.abs(d.at(-1)/5280-5.826)>.01)return
+ const shift=t=>t<=lo?t:t-delta
+ const ranges=xs=>xs.flatMap(([x,y])=>[...(x<lo?[[x,Math.min(lo,y)]]:[]),...(y>hi?[[Math.max(hi,x)-delta,y-delta]]:[])])
+ p.walk=ranges(p.walk)
+ p.crossings=ranges(p.crossings).concat([30,33,36,45,46].map(i=>[d[i],d[i+1]])).sort((a,b)=>a[0]-b[0])
+ p.turns=p.turns.filter(x=>x<=lo||x>=hi).map(shift)
+ p.passes=p.passes.filter(x=>x.last===0||x.first>=43).map(x=>({...x,start:shift(x.start),end:shift(x.end),first:x.first?x.first-42:0,last:x.last?x.last-42:0}))
+ p.marks=[p.marks[0],...p.marks.slice(43).map(shift)]
+ p.length=d.at(-1)
+ let i=-1,n=0
+ r.xml=r.xml.replace(/<wpt [^>]*>[\s\S]*?<\/wpt>/g,w=>{
+  if(!/<name>A\d+-\d+ /.test(w))return w
+  if(++i>0&&i<43)return ''
+  return w.replace(/<name>A\d+-\d+ /,'<name>A8-'+String(++n).padStart(3,'0')+' ')
+ }).replace(/<trkseg>[\s\S]*?<\/trkseg>/,'<trkseg>'+path.map(([x,y])=>'<trkpt lat="'+x+'" lon="'+y+'"/>').join('')+'</trkseg>').replace('<trk><name>A1 ·','<trk><name>A8 ·')
+ if(n!==p.marks.length||p.turns.length!==1)return
+ Object.assign(r,{id:'Audit A8',loop:'A8',name:'Bank loop · '+r.title,miles:+(p.length/5280).toFixed(2),points:n,opposing:+(p.walk.reduce((s,[x,y])=>s+y-x,0)/5280).toFixed(2)})
+ routes[r.id]=r
+}
 function trimAudit(routes){
   for(const [id,{drop,cuts}] of Object.entries(auditEdits)){
     if(!drop.length)continue
@@ -941,7 +968,7 @@ async function loadField(){
       const ride=routes['Audit A'+i]
       if(!ride?.name||ride.plan?.marks?.length!==ride.points)throw Error()
     }
-    trimAudit(routes);library=orderedLibrary(routes)
+    trimAudit(routes);addBankLoop(routes);library=orderedLibrary(routes)
     archiveMode=false;fieldMenu()
     let id='Audit A2'
     try{const last=selectedRide();if(isCurrent(last)&&library[last])id=last
