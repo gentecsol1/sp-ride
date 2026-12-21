@@ -789,6 +789,18 @@ function rememberRoute(id){
 const coreOrder=[1,4,2,3,5,6,12,11,10,9,8,13,7]
 const coreLegacy=new Map(coreOrder.map((n,i)=>['Core P'+(i+1),'Core P'+n]))
 const coreCurrent=new Map([...coreLegacy].map(([id,old])=>[old,id]))
+const fieldOrder=['Audit A2','Audit A1','Audit A3','Audit A4','Audit A6','Audit A5','Audit A7']
+function fieldTitles(out){
+  fieldOrder.forEach((id,i)=>{
+    const ride=out[id]
+    if(!ride)return
+    const label='A'+(i+1)
+    ride.loop=label
+    ride.name=label+' · '+ride.title
+    ride.xml=ride.xml.replace(/(<name>(?:Audit )?)A[1-7](?=-[0-9]|[ ·<])/g,(_,prefix)=>prefix+label)
+  })
+  return out
+}
 function orderedLibrary(routes){
   const out={}
   for(const [id,old] of coreLegacy){
@@ -798,7 +810,7 @@ function orderedLibrary(routes){
       xml:r.xml.replace(/<name>Core P\d+\b/g,'<name>'+id).replace(/<name>P\d+(?=-\d+\s|\s|<)/g,'<name>'+loop)}
   }
   for(const [id,r] of Object.entries(routes))if(!coreCurrent.has(id))out[id]=r
-  return out
+  return fieldTitles(out)
 }
 function progressKey(kind,id){
   if(/^Core R[1-5]$/.test(id))return 'sp_'+kind+'_combined_v2_'+id
@@ -834,7 +846,7 @@ function fieldMenu(){
       D.loops.forEach((p,i)=>group.append(new Option('Map '+p.id,String(i))))
     }else{
       const rideIds=Object.keys(library).filter(id=>id.startsWith(name==='Expanded'?'Expanded ':name))
-      if(name==='Audit A')rideIds.sort((a,b)=>['Audit A2','Audit A1','Audit A3','Audit A4','Audit A6','Audit A5','Audit A7'].indexOf(a)-['Audit A2','Audit A1','Audit A3','Audit A4','Audit A6','Audit A5','Audit A7'].indexOf(b))
+      if(name==='Audit A')rideIds.sort((a,b)=>fieldOrder.indexOf(a)-fieldOrder.indexOf(b))
       for(const id of rideIds){
         if(name==='Previous R'){
           try{if(!Number(readProgress('stop',id))&&!JSON.parse(readProgress('pass',id)||'[]').length&&selectedRide()!==id)continue}
@@ -1025,7 +1037,7 @@ function trackTools(){
     if(guide||nav){$('voiceState').textContent='Stop guidance to change route lists.';return}
     archiveMode=!archiveMode
     fieldMenu()
-    if(!archiveMode&&(!imported?.id||!isCurrent(imported.id)))openTrack(library['Audit A1'].xml,'Audit A1')
+    if(!archiveMode&&(!imported?.id||!isCurrent(imported.id)))openTrack(library[fieldOrder[0]].xml,fieldOrder[0])
     $('pn').hidden=true
   }
   if(imported?.id){
@@ -1073,7 +1085,7 @@ function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><sma
   ${!library?'<button id="retryField">Retry built-in routes</button>':''}
   <input id="file" type="file" accept=".gpx,application/gpx+xml" hidden>
   <button id="import">Open another GPX file</button><div id="msg" role="alert"></div>
-  <small>Day 8 followed A5. Keep A5 for follow-up while footage is reviewed. For distant stops first, ride A2 → A1 → A3 → A4 → A6 from Main &amp; 7th. A1–A6 cover 905 filming points from Main &amp; 7th. A7 is an optional loop for 18 scattered shots. These rides are provisional while review continues. Green shows GPS travel only. D rides remain in the archive. Earlier routes and progress are in the archive. Check posted signs and crossings. Walk on sidewalks. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
+  <small>Ride A1 through A5 in order from Main &amp; 7th. A6 is the Day 8 ride, formerly A5. Keep it for follow-up while footage is reviewed. A1–A6 cover 905 filming points from Main &amp; 7th. A7 is an optional loop for 18 scattered shots. These rides are provisional while review continues. Green shows GPS travel only. D rides remain in the archive. Earlier routes and progress are in the archive. Check posted signs and crossings. Walk on sidewalks. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
   ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Original map</button>':''}
   <button id="history">Ride history</button>
 
