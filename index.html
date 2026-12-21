@@ -834,13 +834,13 @@ function fieldMenu(){
       D.loops.forEach((p,i)=>group.append(new Option('Map '+p.id,String(i))))
     }else{
       const rideIds=Object.keys(library).filter(id=>id.startsWith(name==='Expanded'?'Expanded ':name))
-      if(name==='Audit A')rideIds.sort((a,b)=>['Audit A6','Audit A1','Audit A2','Audit A3','Audit A4','Audit A5','Audit A7'].indexOf(a)-['Audit A6','Audit A1','Audit A2','Audit A3','Audit A4','Audit A5','Audit A7'].indexOf(b))
+      if(name==='Audit A')rideIds.sort((a,b)=>['Audit A2','Audit A1','Audit A3','Audit A4','Audit A6','Audit A5','Audit A7'].indexOf(a)-['Audit A2','Audit A1','Audit A3','Audit A4','Audit A6','Audit A5','Audit A7'].indexOf(b))
       for(const id of rideIds){
         if(name==='Previous R'){
           try{if(!Number(readProgress('stop',id))&&!JSON.parse(readProgress('pass',id)||'[]').length&&selectedRide()!==id)continue}
           catch{continue}
         }
-        group.append(new Option(name==='Core T'?'Earlier '+library[id].name:(id==='Audit A5'?'Day 8 · review pending · ':id==='Audit A6'?'Next · ':id==='Audit A7'?'Optional · ':'')+library[id].name+(isCurrent(id)?' · '+library[id].miles+' mi · '+library[id].points+' points':''),id))
+        group.append(new Option(name==='Core T'?'Earlier '+library[id].name:(id==='Audit A5'?'Day 8 · review pending · ':id==='Audit A2'?'Farthest · ':id==='Audit A7'?'Optional · ':'')+library[id].name+(isCurrent(id)?' · '+library[id].miles+' mi · '+library[id].points+' points':''),id))
       }
     }
     if(name!=='Previous R'||group.children.length)menus.append(group)
@@ -931,10 +931,10 @@ async function loadField(){
     }
     trimAudit(routes);library=orderedLibrary(routes)
     archiveMode=false;fieldMenu()
-    let id='Audit A6'
+    let id='Audit A2'
     try{const last=selectedRide();if(isCurrent(last)&&library[last])id=last
-      if(id==='Audit A5'&&!localStorage.getItem('sp_day8_menu_seen'))id='Audit A6'
-      localStorage.setItem('sp_day8_menu_seen','1')}catch{}
+      if(!localStorage.getItem('sp_far_first_seen')&&['Audit A5','Audit A6'].includes(id))id='Audit A2'
+      localStorage.setItem('sp_far_first_seen','1')}catch{}
     if(!imported&&!nav)openTrack(library[id].xml,id)
     $('loop').disabled=false;$('go').disabled=false
   }catch{
@@ -1073,7 +1073,7 @@ function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><sma
   ${!library?'<button id="retryField">Retry built-in routes</button>':''}
   <input id="file" type="file" accept=".gpx,application/gpx+xml" hidden>
   <button id="import">Open another GPX file</button><div id="msg" role="alert"></div>
-  <small>Day 8 followed A5. Keep A5 for follow-up while footage is reviewed. A6 starts at Main &amp; 7th. A1–A6 cover 905 filming points from Main &amp; 7th. A7 is an optional loop for 18 scattered shots. These rides are provisional while review continues. Green shows GPS travel only. D rides remain in the archive. Earlier routes and progress are in the archive. Check posted signs and crossings. Walk on sidewalks. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
+  <small>Day 8 followed A5. Keep A5 for follow-up while footage is reviewed. For distant stops first, ride A2 → A1 → A3 → A4 → A6 from Main &amp; 7th. A1–A6 cover 905 filming points from Main &amp; 7th. A7 is an optional loop for 18 scattered shots. These rides are provisional while review continues. Green shows GPS travel only. D rides remain in the archive. Earlier routes and progress are in the archive. Check posted signs and crossings. Walk on sidewalks. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
   ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Original map</button>':''}
   <button id="history">Ride history</button>
 
