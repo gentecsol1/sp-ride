@@ -799,8 +799,18 @@ function fieldTitles(out){
     ride.name=label+' · '+ride.title
     ride.xml=ride.xml.replace(/(<name>(?:Audit )?)A[1-7](?=-[0-9]|[ ·<])/g,(_,prefix)=>prefix+label)
   })
+  activeOrder.forEach((id,i)=>{
+    const r=out[id]
+    if(!r)return
+    const title=r.title.replace('Unnamed street','near E Main St')
+    r.loop='A'+(i+1)
+    r.name=r.loop+' · '+title
+    r.title=title
+    r.xml=r.xml.replace(/(<name>(?:Audit )?)A[1-9](?=-[0-9]|[ ·<])/g,(_,prefix)=>prefix+r.loop).replace(/<trk><name>[^<]+/,'<trk><name>'+r.name)
+  })
   return out
 }
+const activeOrder=["Audit A9","Audit A3","Audit A4","Audit A6","Audit A7"]
 function orderedLibrary(routes){
   const out={}
   for(const [id,old] of coreLegacy){
@@ -846,7 +856,7 @@ function fieldMenu(){
       D.loops.forEach((p,i)=>group.append(new Option('Map '+p.id,String(i))))
     }else{
       const rideIds=Object.keys(library).filter(id=>id.startsWith(name==='Expanded'?'Expanded ':name))
-      if(name==='Audit A')rideIds.sort((a,b)=>{const rank=id=>filmedRides.has(id)?10:fieldOrder.indexOf(id);return rank(a)-rank(b)})
+      if(name==='Audit A')rideIds.sort((a,b)=>{const rank=id=>filmedRides.has(id)?10:activeOrder.indexOf(id);return rank(a)-rank(b)})
       for(const id of rideIds){
         if(!archiveMode&&filmedRides.has(id))continue
         if(name==='Previous R'){
