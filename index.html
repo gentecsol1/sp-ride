@@ -545,7 +545,7 @@ function beginGuide(mode){
   guide={mode,origin:open?0:start,car,main:tracker(path,open?start:0),ordered,said:new Set(),lastSide:'',lastVoice:0,connector:null,busy:false,retry:0}
   $('go').textContent='Stop';$('go').classList.add('stop')
   preparePasses(guide,open?0:start);follow=true;$('ctr').classList.remove('on');map.setView(me,18)
-  if(mode==='car')speak('Returning to parking');else if(open&&mode==='first')speak('Walk eastbound on East Ventura. Check the crossing at Palm.');else if(library[imported.id].plan.walk)speak('Walk on sidewalks. Check signs and crossings.');else if(ft(me,path.line[0])>85)speak('Joining the loop')
+  if(mode==='car')speak('Returning to parking');else if(open&&mode==='first')speak('Follow the marked route. Check the crossing ahead.');else if(library[imported.id].plan.walk)speak('Walk on sidewalks. Check signs and crossings.');else if(ft(me,path.line[0])>85)speak('Joining the loop')
   if(mode==='car')connectTo(car,'Parking')
   else if(ft(me,joinPoint)>85)connectTo(joinPoint,open?'Join route':'Join loop')
   else guideTick()
@@ -629,6 +629,13 @@ function preparePasses(g,start=0){
   g.main.path.turns.push(...g.checks)
   g.main.path.turns.sort((a,b)=>a.at-b.at)
 }
+function plannedBound(path,pass,d){
+  const mid=Math.max(pass.start,Math.min(pass.end,d))
+  const a=position(path,Math.max(pass.start,mid-35))
+  const b=position(path,Math.min(pass.end,mid+35))
+  if(ft(a,b)<4)return ''
+  return ['northbound','northeastbound','eastbound','southeastbound','southbound','southwestbound','westbound','northwestbound'][Math.round(bear(a,b)/45)%8]
+}
 function loopCue(g,m,q,now){
   const d=m.d,path=m.path,left=path.length-d
   const p=g.passes.find(x=>d>=x.start&&d<x.end)
@@ -645,16 +652,17 @@ function loopCue(g,m,q,now){
   const walk=g.walk.find(x=>d>=x.start&&d<x.end)
   const soon=g.walk.find(x=>x.start>d&&x.start-d<=90)
   const focus=p||upcoming
-  const sidewalk=x=>x.side+' sidewalk'+(x.bound?', heading '+x.bound:'')
+  const heading=x=>plannedBound(path,x,d)
+  const sidewalk=x=>x.side+' sidewalk'
   const label=x=>sidewalk(x)+' of '+x.street
-  const spoken=x=>'Film the '+x.side+' sidewalk of '+x.street+'.'
+  const spoken=x=>(heading(x)?'Go '+heading(x)+'. ':'')+'Film the '+sidewalk(x)+'.'
   const check=next?.end!=null
   const kind=next?.kind||'flag'
   const after=next&&g.passes.find(x=>Math.abs(x.start-next.at)<32)
   const access=g.passes.find(x=>x.access&&d>=x.start-200&&d<x.end)
   const signal=g.passes.find(x=>x.signalStop&&d>=x.start-195&&d<x.end)
   const action=next?.around?'Turn around if safe':check?'Check crossing':kind==='return'?'Return on the same sidewalk when safe':next?'Turn '+kind+(after?' onto '+after.street:''):'Finish route'
-  let line=focus?(p?'Film ':'Next · ')+sidewalk(focus):'Continue to parking'
+  let line=focus?(p?'Film ':'Next · ')+sidewalk(focus)+(heading(focus)?' · '+heading(focus):''):'Continue to parking'
   let info=focus?focus.street+' · '+(p?fmt(Math.max(10,p.end-d))+' remaining':fmt(focus.start-d)+' ahead'):'Follow the marked route'
   if(p)info+=' · '+stopLabel(imported.stops[i]).title
   if(walk){
@@ -684,7 +692,7 @@ function loopCue(g,m,q,now){
   else if(soon&&secondsToTurn>6)say('walk'+soon.start,'Walk ahead. Opposing traffic.')
   if(next&&secondsToTurn<=(check?6:4.5)){
     if(!g.said.has(key)){
-      const sideCue=check&&next.after&&next.after!==p?' Next, film the '+sidewalk(next.after)+'.':''
+      const sideCue=check&&next.after&&next.after!==p?' Next, '+spoken(next.after):''
       const walkAfter=g.walk.some(x=>Math.abs(x.start-(next.end||next.at))<4)
         const text=next.around?'At the end, turn around only if safe and permitted. Return on the '+(next.after?.side||'opposite')+' sidewalk.':check?'Check for a safe crossing.'+(walkAfter?' Walk facing traffic.':sideCue):kind==='return'?(walkAfter?'Walk back on this sidewalk, facing traffic.':'When safe, walk back on this sidewalk.'):action+'.'
       if(say(key,text))g.said.add(key+'early')
