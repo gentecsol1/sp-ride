@@ -651,6 +651,7 @@ function loopCue(g,m,q,now){
   const check=next?.end!=null
   const kind=next?.kind||'flag'
   const after=next&&g.passes.find(x=>Math.abs(x.start-next.at)<32)
+  const signal=g.passes.find(x=>x.signalStop&&d>=x.start-195&&d<x.end)
   const action=next?.around?'Turn around if safe':check?'Check crossing':kind==='return'?'Return on the same sidewalk when safe':next?'Turn '+kind+(after?' onto '+after.street:''):'Finish route'
   let line=focus?(p?'Film ':'Next · ')+sidewalk(focus):'Continue to parking'
   let info=focus?focus.street+' · '+(p?fmt(Math.max(10,p.end-d))+' remaining':fmt(focus.start-d)+' ahead'):'Follow the marked route'
@@ -663,6 +664,7 @@ function loopCue(g,m,q,now){
       line=next.around?'Check access · return on opposite side':'Check the crossing'
       info=next.after?(next.after===p?'Continue filming · ':'Next · ')+label(next.after):'Confirm access before continuing'
     }
+  if(signal&&!(check&&to<30)){line=signal.street+' · '+signal.signalStop+' side';info='Stop safely · film controls, ramp and full signal cycle with audio'}
   $('ntx').innerHTML=esc(line)+'<small>'+esc(info)+'</small>'
   $('narr').style.visibility='hidden'
   const note=(walk?'Walk · opposing traffic · ':g.preview?'Preview · ':'')+(isCurrent(imported.id)?library[imported.id].loop:imported.id)+' · '+fmt(left)+' left'
@@ -674,6 +676,7 @@ function loopCue(g,m,q,now){
   }
   const key='turn'+next?.at
   const secondsToTurn=to/cueSpeed(g)
+  if(signal&&(!next||secondsToTurn>5))say('signal'+signal.start,'Stop safely on the '+signal.signalStop+' side of '+signal.street+'. Film controls, ramp and a full signal cycle with audio.')
   if(walk&&(!next||secondsToTurn>6))say('walk'+walk.start,'Walk here. Facing traffic.')
   else if(soon&&secondsToTurn>6)say('walk'+soon.start,'Walk ahead. Opposing traffic.')
   if(next&&secondsToTurn<=(check?6:4.5)){
@@ -873,6 +876,35 @@ function fieldMenu(){
 }
 const auditEdits={"Audit A1":{"drop":[3,4,37,38,39,46,48,67,83,97,107,120,124,125,126,129,138,139,148,175,185,186,189,190],"cuts":[[235,246]]},"Audit A2":{"drop":[17,36,47,72,85,90,120,137,143,144,147],"cuts":[]},"Audit A3":{"drop":[0,23,27,28,44,53,56,57,59,63,65,68,69,70,73,75,83,89,113,118,126],"cuts":[[226,236],[237,247],[406,412]]},"Audit A4":{"drop":[4,5,10,13,14,15,20,22,23,24,25,29,37,38,42,50,56,58,59,61,62,63,66,67,68,69,70,72,73,74,76,81,99,109,116],"cuts":[]},"Audit A5":{"drop":[0,2,20,29,36,39,47,55,71,85,87,96,125,150,157,162,165,170,193,206,209],"cuts":[]},"Audit A6":{"drop":[32,43,48,53,63,65,83,84,85,87,88,103,104,111,150,152,155,156,161,162,170,171,174,195,196,199,200],"cuts":[]},"Audit A7":{"drop":[12,13,14,16,17,20],"cuts":[[383,385]]}}
 const trimMaps=new Map()
+function addSignalStops(routes,groups){
+ const r=routes['Audit A9'],p=r.plan
+ const v=[...r.xml.matchAll(/<trkpt lat="([^"]+)" lon="([^"]+)"\/>/g)].map(m=>[+m[1],+m[2]])
+ const d=[0]
+ for(let i=1;i<v.length;i++)d.push(d[i-1]+ft(v[i-1],v[i]))
+ const old=[...r.xml.matchAll(/<wpt [^>]*>[\s\S]*?<\/wpt>/g)].map(m=>m[0])
+ const park=old.shift(),stops=old.map((w,i)=>({w,t:p.marks[i],pass:p.passes.find(a=>i>=a.first&&i<=a.last),i}))
+ if(old.length!==49)throw Error('Unexpected active ride')
+ for(const [g,items] of groups.entries()){
+  const t=d[g?368:118],street=g?'South 12th Street':'South Peck Road',side=g?'east':'north'
+  const pass=g?{street,side,bound:'northbound',start:t-65,end:t+36,block:-118}:p.passes.find(a=>a.start<t&&a.end>t)
+  pass.signalStop=side
+  for(const [fid,lat,lon,item] of items){
+   if(ft([lat,lon],v[g?368:118])>45)throw Error('Location mismatch')
+   stops.push({w:'<wpt lat="'+lat+'" lon="'+lon+'"><name>A2-000 C '+side+' #'+fid+'</name><desc>'+street+' / '+side+' / '+item+'</desc></wpt>',t,pass})
+  }
+ }
+ stops.sort((a,b)=>a.t-b.t)
+ const passes=[]
+ stops.forEach(({pass,i},j)=>{
+  if(i!==undefined)signalIndices[i]=j
+  if(passes.at(-1)!==pass){pass.first=j;passes.push(pass)}
+  pass.last=j
+ })
+ p.passes=passes;p.marks=stops.map(s=>s.t);r.points=stops.length
+ const body=park+stops.map(({w},j)=>w.replace(/A2-\d+ /,'A2-'+String(j+1).padStart(3,'0')+' ')).join('')
+ r.xml=r.xml.replace(/<wpt [\s\S]*?(?=<trk>)/,()=>body)
+}
+const signalIndices=[]
 function addRemaining(routes){
  const src=routes['Audit A1'],r=JSON.parse(JSON.stringify(src)),p=r.plan
  const keep=p.marks.map((_,i)=>i).filter(i=>i>=1&&i<=42||[84,85,97,98,99,127,128].includes(i))
@@ -1021,8 +1053,9 @@ function originalRanges(id,list){
   }
   return out
 }
-function originalStop(id,i){return trimMaps.get(id)?.indices[i]??i}
+function originalStop(id,i){if(id==='Audit A9')return 10000+i;return trimMaps.get(id)?.indices[i]??i}
 function currentProgress(kind,id,value){
+  if(id==='Audit A9'&&kind==='stop'&&value!==null)return String(+value>=10000?+value-10000:signalIndices[+value]??0)
   const map=trimMaps.get(id)
   if(!map||value===null)return value
   if(kind==='pass')return JSON.stringify(map.ranges(JSON.parse(value)).map(pair=>endMaps.has(id)?pair.map(endMaps.get(id).shorten):pair))
@@ -1054,7 +1087,10 @@ async function loadField(){
       const ride=routes['Audit A'+i]
       if(!ride?.name||ride.plan?.marks?.length!==ride.points)throw Error()
     }
-    trimAudit(routes);addBankLoop(routes);endLoops(routes);addRemaining(routes);library=orderedLibrary(routes)
+    trimAudit(routes);addBankLoop(routes);endLoops(routes);addRemaining(routes);
+    const extra=Uint8Array.from(atob('6oDeQsKgqtrnUJa0tVLYwfLXPzSWnZ3LH/wlaZi101XFCkN74rdy6vR/93vTEAhs0flwyogUBHf8/NtPrx7WkTZ3djcQ4duRPpJu0EoFvlSm6AiIm62FmUcxuPSBLr47HfZQm7o22Y0CJCyNXVFTM9jFthxFJ7NdX3yiN7WNaVfYlmgXhhUqbGBewgoTP1IO/2vIAbsBiZzu1pwcdPRYJ/8L4q4ymAsLdCQQdR0ZziBslFV1fe2iYFTR2gydaFfDYuxxW0/OCYvp6erFJBNFc3HvRV2wc4NUjcScrTNW9ooaFYeNw2IfwTTTB2g7zD6Y0jxi5sM3KnIs6RXU25CVbqu16tb/4MvXI8xL2EwaRW92o8lVdncqJAA0pW/bSrFPTsmt4jfUtpySx3L+5kwkCtqlujlsqX0YKqMlc8mAih601PdXsyql3rQ+JVKf3sJixYJdezDrYfNWu5qygX3/zMjNIifJYa8OglLjOGQTwdv8od5zjHd9oYyWX08HCZ0M6yKs+Kqt6ipXIsNZXpX35+G6UaBMdAhqBNQk9FbdQU8CFFxBJgENZpHhu457DAx2StPogho58HjOkyMDo8Hmw3JDmpVzStSeogfc4y4cQBF0MUC4s0coRhPeWEarv5rXdkIrYAhW7MxKIQd37BPl0JKTrnVrza10HmJVqD9LgCI1yTgZ0nvPyc0Uqo1qh45qrW15ebSpFpFMqJ4WQ2SHy8vhlNgchfs1w79z+kvjolcacNjgRvyWwxY01Iavo5dhRArEcJE+2DDOG9fgWitps6DE75Fq/IIb0ytv2oay0ZHl3LVrblGzk9Drzd79miAZ8xCQSMBqgVNqu28Fzn+vUcLhv2VaMc/SsL9FJWVV+Cqxx3Z/RkNrKMtHrSE4X7Swf8IQqHtz+WEwqdW1WvupRalbkHR7hZMy+520UArUIYF3vd6O/Qm23nY5gDxQAwaa8Gd9jkctBPuMymT2td1caQQjcRya7AhCVqh4EnwvqXjyohV14NzuWodUv+fndYA1bScHQZN+sUbBIKuSHhIMlDl2mMgru3cT4e37kKtCzg/RT8MuHoCojfQn5lGI1+bwp0AAFDHqCCqfCgLowX8ZCx+xHQEjCnv04LMkANfbZee2WYSJwz077EV6Dra1ddDE6HJRy3LrOpoyNtQT/jTIl+2Q/+Bfu7qFwEJ5/MrHRfFIu5c1Ryr43EuFleckd8i1AZxUofXpE7cDZognf2DbFmqVQC8NIzV3ciEXESWwf2dr4lNuJ8fvlVEC9CAdz+2A7e1bMNcPW0SHpHdCCN4KNLP4n//zwUh3pT61Gi2ZQA7uv2XOhEndhhYdA7soNM89qGxPej1F9N6cHQI5qIRO4F4zJZWOEWAhPXH1v6TfmZ1M4n8oYyrkBXocxZd8g04xz1Flr0bPMYgxgi5+T90e8iy4X1pnwg5qmYtKzLfhPEVGYx0nLlF5Dx48r8GwVRBumCWnIz0zeAQHj0l/mYi5PyIZaY4/lL+GveKbG64ZBmYpKDDLZjRzmlzsbMLzOz4Lkqhw8RDmI4zOkC2HbP+nHPFSzd7FM+rAzdimtajgfiaQR6cqK+JaVEpDElAs0e4sF6JwQV+ibOodZyElG8AZMpqMmS/fFTje/MRuSqHxtw4wj4RdirVS3lemQ2oEbYcJUEVNOMswUEOvK9m00FAiSpynmQpugM2yMQZK5TkzGS2bnN+v6S4='),x=>x.charCodeAt(0))
+    addSignalStops(routes,JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:extra.slice(0,12)},AKEY,extra.slice(12)))))
+    library=orderedLibrary(routes)
     archiveMode=false;fieldMenu()
     let id=defaultRide()
     try{const last=selectedRide();if(activeRide(last)&&library[last])id=last
