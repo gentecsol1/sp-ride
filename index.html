@@ -657,7 +657,13 @@ try{rideSignals=localStorage.getItem('sp_rideSignals')==='1'}catch{}
 $('rideSignals').checked=rideSignals
 $('rideSignals').onchange=e=>{rideSignals=e.target.checked;try{localStorage.setItem('sp_rideSignals',rideSignals?'1':'0')}catch{}switchChecks(true)}
 function plannedChecks(){
- return fieldStops.filter(s=>(rideSignals||s.type!=='signal')&&s.ride===imported?.id&&(s.type!=='wet'||wetChecks)).sort((a,b)=>a.mile-b.mile)
+ const westLoop=imported?.id==='Audit A18'
+ const stops=westLoop?fieldStops.filter(s=>s.ride==='Audit A14').map(s=>{
+   const old=library['Audit A14'].plan.passes,now=library['Audit A18'].plan.passes
+   const offset=s.mile*5280<old[21].start?now.at(-1).start-old[20].start:now[8].start-old[21].start
+   return {...s,ride:'Audit A18',mile:s.mile+offset/5280}
+ }):fieldStops
+ return stops.filter(s=>(rideSignals||s.type!=='signal')&&s.ride===imported?.id&&(s.type!=='wet'||wetChecks)).sort((a,b)=>a.mile-b.mile)
 }
 function cuePlan(g,start=0){
  const length=g.main.path.length
