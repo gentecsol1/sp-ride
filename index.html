@@ -164,10 +164,24 @@ button,select{touch-action:manipulation;cursor:pointer}
 <small>Take a wide view, then a low side view. Visited stays on this device and does not resolve a finding.</small>
 <div id="hillStops"></div><details><summary>20 areas visible in prior footage · no detour</summary><div id="hillLater"></div></details></dialog>
 
+<style>
+#signalCar{width:min(480px,95vw);max-height:86dvh;border:0;border-radius:18px;padding:0 15px 18px;background:#eff5f5;color:#123438;font:15px/1.45 system-ui;overscroll-behavior:contain}
+#signalCar::backdrop{background:#102d35aa}
+#signalCar header{position:sticky;top:0;background:#eff5f5;display:flex;justify-content:space-between;align-items:center;padding:12px 0;font-size:19px;z-index:1}
+#signalCar button,#signalCar a{display:block;min-height:44px;border:0;background:#11464b;color:white;border-radius:11px;padding:11px;font:650 15px system-ui;text-align:center;text-decoration:none;box-sizing:border-box}
+#signalCar details{margin:10px 0;padding:13px;background:white;border-radius:14px}
+#signalCar summary{font-weight:750;cursor:pointer;padding:5px 0}
+#signalCar label{display:flex;gap:10px;align-items:center;padding:12px 0 6px;font-weight:650}
+#signalCar input{width:22px;height:22px;flex-shrink:0}
+#signalCar small{display:block;color:#436066;font-size:13px}
+#signalCar .done{color:#057059}
+#signalCar a+details,#signalCar details details{background:#f1f5fa}
+</style>
+<dialog id="signalCar"><header><strong id="carTitle"></strong><button id="carClose">Close</button></header><section id="carBody"></section></dialog>
 <dialog id="rideChecks"><header><b>Ride mode</b><button id="fieldClose">Back to map</button></header>
 <div class="variants"><button data-variant="0">Ride only</button><button data-variant="1">Ride + field checks</button></div>
 <p id="checkIntro"></p>
-<div id="checkOptions"><label><input type="checkbox" id="fieldWet"> Include wet-weather checks</label><div id="checkStops"></div></div>
+<div id="checkOptions"><label><input type="checkbox" id="rideSignals"> Include signal checks on scooter</label><br><label><input type="checkbox" id="fieldWet"> Include wet-weather checks</label><div id="checkStops"></div></div>
 </dialog>
 
 <div id="pn" hidden></div><div id="dir" class="card" hidden><svg id="darr" viewBox="0 0 100 100"></svg><div style="flex:1"><div class="d" id="dd"></div><div class="i" id="di"></div><div class="s" id="ds"></div></div></div>
@@ -250,7 +264,7 @@ function cover(q,acc){if(imported||!recOn||acc>25)return;let ch=false;
 let recOn=true;try{recOn=localStorage.getItem('sp_rec')!=='0'}catch(e){}
 $('rec').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('rec').click()}};
 let SID=new Date().toISOString().replace(/[:.]/g,'-'),buf=[],chunk=0,nPts=0,lastQ=null,lastRec=0;var syncMsg='';
-function showRec(){$('rec').hidden=false;if($('hillPlan').open){$('rec').textContent='Drive · tracking paused';return}if(guide?.preview){$('rec').textContent='Preview · not recording';return}$('rec').textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');$('rec').classList.toggle('paused',!recOn)}
+function showRec(){$('rec').hidden=false;if($('hillPlan').open||$('signalCar').open){$('rec').textContent='Drive · tracking paused';return}if(guide?.preview){$('rec').textContent='Preview · not recording';return}$('rec').textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');$('rec').classList.toggle('paused',!recOn)}
 $('rec').onclick=()=>{if(guide?.preview)return;if(imported?.coverage)imported.coverage.previous=null;recOn=!recOn;try{localStorage.setItem('sp_rec',recOn?'1':'0')}catch(e){};flush(true);showRec()};
 function flush(force){if(!buf.length||(!force&&buf.length<60))return;const pts=buf.slice();
   try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({rideSchema:3,loop:imported?(imported.id||'GPX'):cur>=0?D.loops[cur].id:'all',pts}));buf.splice(0,pts.length);chunk++}catch(e){syncMsg='Storage full';showRec()}}
@@ -638,8 +652,12 @@ const variantQuery=new URLSearchParams(location.search)
 let verifyMode=variantQuery.get('checks')==='1',wetChecks=false,fieldStops=[],fieldTarget=null
 const fieldMuted=new Set()
 const panelField=$('rideChecks'),pill=$('checkPill')
+let rideSignals=false
+try{rideSignals=localStorage.getItem('sp_rideSignals')==='1'}catch{}
+$('rideSignals').checked=rideSignals
+$('rideSignals').onchange=e=>{rideSignals=e.target.checked;try{localStorage.setItem('sp_rideSignals',rideSignals?'1':'0')}catch{}switchChecks(true)}
 function plannedChecks(){
- return fieldStops.filter(s=>s.ride===imported?.id&&(s.type!=='wet'||wetChecks)).sort((a,b)=>a.mile-b.mile)
+ return fieldStops.filter(s=>(rideSignals||s.type!=='signal')&&s.ride===imported?.id&&(s.type!=='wet'||wetChecks)).sort((a,b)=>a.mile-b.mile)
 }
 function cuePlan(g,start=0){
  const length=g.main.path.length
@@ -1015,6 +1033,51 @@ function hillLink(x,label){
  a.textContent=label;a.target='_blank';a.rel='noreferrer noopener'
  return a
 }
+const carPlan=[[[5],[6],[16],[15],[14],[13],[12,7],[8]],[[9],[10],[11],[3],[2],[1],[4]]]
+const carLabels={5:'Main & Palm',16:'Harvard & Palm',6:'Harvard & Olive',15:'Harvard & Craig',14:'Harvard & Steckel',13:'Harvard & Laurie',12:'Peck · Harvard, Telegraph & Main',8:'Peck & Faulkner',9:'Harvard & 8th',10:'Harvard & 12th',11:'Main & 12th',3:'10th · Ojai & Santa Paula',2:'Santa Barbara & 10th',1:'Main & Mill',4:'Main & 8th'}
+const carDialog=$('signalCar')
+$('carClose').onclick=()=>carDialog.close()
+carDialog.onclose=()=>{lastQ=null;if(imported?.coverage)imported.coverage.previous=null;showRec()}
+function openSignalCar(n){
+ if(nav)$('go').click()
+ stopGuide();flush(true)
+ $('loop').value=imported?.id||(imported?'gpx':String(cur))
+ const box=$('carBody'),groups=carPlan[n-1],controls=[]
+ box.replaceChildren()
+ function node(parent,tag,text){const x=document.createElement(tag);if(text)x.textContent=text;parent.append(x);return x}
+ function link(p,label,url){const x=node(p,'a',label);x.href=url;x.target='_blank';x.rel='noopener noreferrer'}
+ node(box,'small','DRIVING · SCOOTER TRACKING PAUSED')
+ node(box,'p',n===1?'From downtown via Palm and Harvard to Peck. Stops 2 and 3 are close enough to consider one parking spot.':'From downtown along Harvard to 12th, then back via 10th and Main.')
+ node(box,'p','Navigate one stop at a time. Park legally nearby. Pins mark intersections, not parking. Walk to each accessible button and test each direction separately.')
+ node(box,'p','Film the sign and button face. Listen before pressing and through WALK. Say which street you are crossing and whether you feel the arrow vibrate. Skip any unsafe approach.')
+ const note=node(box,'small','Checks below track visits on this device only. Save findings in the shared viewer.')
+ link(box,'Open shared field viewer','https://gentecsol-santa-paula.pages.dev/#field')
+ function refresh(){let count=0;for(const c of controls){const done=c.inputs.every(x=>x.checked);if(done)count++;c.title.classList.toggle('done',done);c.title.textContent=(done?'✓ ':'')+c.label}
+ $('carTitle').textContent='C'+n+' · Signals · '+count+'/'+groups.length+' stops'}
+ for(const [j,ids] of groups.entries()){
+ const stops=ids.map(id=>fieldStops.find(s=>s.num===id&&s.type==='signal'))
+ const card=node(box,'details'),title=node(card,'summary'),inputs=[]
+ controls.push({card,title,inputs,label:(j+1)+' · '+carLabels[ids[0]]})
+ link(card,'Drive to intersection','https://maps.apple.com/?dirflg=d&daddr='+stops[0].center.join(','))
+ for(const s of stops){
+ node(card,'p','Viewer #'+s.num+' · '+s.label)
+ for(const [k,b] of s.buttons.entries()){
+ const l=node(card,'label'),input=node(l,'input'),key='sp_car_visit_v1_'+s.num+'_'+k
+ input.type='checkbox';inputs.push(input)
+ try{input.checked=localStorage.getItem(key)==='1'}catch{}
+ input.onchange=()=>{try{localStorage.setItem(key,input.checked?'1':'0')}catch{note.textContent='Storage unavailable. Keep your visit notes in the viewer.'}refresh()}
+ node(l,'span',s.num+'.'+(k+1)+' · '+b.street+' · '+b.side)
+ node(card,'small',b.corner+' · Test all directions here')
+ const list=node(card,'details');node(list,'summary',b.items.length+' GIS checks');node(list,'small',b.items.join(' · '))
+ }
+ }
+ }
+ refresh()
+ const next=controls.find(c=>c.inputs.some(x=>!x.checked));if(next)next.card.open=true
+ const swap=node(box,'button','Switch to C'+(3-n));swap.onclick=()=>openSignalCar(3-n)
+ if(!carDialog.open)carDialog.showModal()
+ carDialog.scrollTop=0;showRec()
+}
 function openHills(){
  if(nav){$('go').click()}
  stopGuide();flush(true)
@@ -1065,6 +1128,10 @@ function fieldMenu(){
     }
     if(name!=='Previous R'||group.children.length)menus.append(group)
   }
+  if(!archiveMode&&fieldStops.length){
+ menus.add(new Option('C1 · Signals by car · Palm to Peck','signalCar1'))
+ menus.add(new Option('C2 · Signals by car · 8th to 12th & Main','signalCar2'))
+}
   menus.add(new Option('H1 · Hills by car · optional','hills9'))
   menus.add(new Option('Open GPX…','gpx'))
   menus.value=imported?.id||(imported?'gpx':String(cur))
@@ -1518,7 +1585,7 @@ $('go').onclick=()=>{
   if(nav){if(!me){nav=false;$('go').classList.remove('stop');$('go').textContent='Go';$('ntx').textContent='Waiting for GPS…';return}follow=true;$('ctr').classList.remove('on');tgt=null;navTick()}
   else{$('dir').hidden=true;$('top').style.visibility='';R=null;tgt=null;if(rLine){rLine.setLatLngs([]);rCase.setLatLngs([])}}};
 // ---- GPS
-function onPos(p){if(guide?.preview||hill.open)return;const q=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy,t=Date.now();
+function onPos(p){if(guide?.preview||hill.open||$('signalCar').open)return;const q=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy,t=Date.now();
   if(Number.isFinite(p.coords.speed)&&p.coords.speed>1&&acc<=20)rideMph=Math.max(10,Math.min(15,p.coords.speed*2.23694))
   gpsCourse=(p.coords.speed>1.5&&p.coords.heading!=null&&!isNaN(p.coords.heading))?p.coords.heading:null;
   if(lastQ&&ft(lastQ,q)>8)heading=bear(lastQ,q);
@@ -1535,6 +1602,7 @@ let wid=null;function startGPS(){if(!navigator.geolocation){$('gps').textContent
 $('gps').onclick=startGPS;
 $('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');if(me)map.setView(me,Math.max(map.getZoom(),17))};
 $('loop').onchange=e=>{stopGuide();const id=e.target.value
+  if(id==='signalCar1'||id==='signalCar2'){openSignalCar(+id.slice(-1));return}
   if(id==='hills9'){openHills();return}
   if(library?.[id]){openTrack(library[id].xml,id);return}
   if(id==='gpx'){e.target.value=imported?.id||(imported?'gpx':cur);panel();return}
