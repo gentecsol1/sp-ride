@@ -72,7 +72,7 @@ a.b{display:grid;place-items:center;min-height:48px;border-radius:14px;backgroun
 .find h4{margin:0 0 6px;font-size:16px}.find .ans{margin-top:10px}.find details{margin-top:10px}.find summary{min-height:44px;display:flex;align-items:center;color:#175a9e;font-weight:650;cursor:pointer}.find .meas{margin-top:0}
 #sync{font-size:14px;color:var(--soft)}
 .spot{margin-top:14px;border-top:3px solid var(--ink);padding-top:10px}.spot h3{margin:0 0 6px}
-.at b{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:#ffb000;border:2px solid var(--ink)}
+.pt b{position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;box-sizing:border-box;display:grid;place-items:center;border:2px solid #fff;background:#103f43;color:#fff;font:750 11px system-ui}.pt.here b{border-color:#ffb000}.pt.fixed b{background:#0b7a45}.pt.not b{background:#c8281e}.pt.unsure b{background:#6a6f73}.pt.photo b{background:#5b3f8c}.pt.on b{transform:scale(1.4);box-shadow:0 0 0 3px #ffb000}.whole{width:100%}
 #load{position:fixed;inset:0;z-index:20;background:var(--ink);color:#fff;display:grid;place-content:center;gap:16px;padding:30px;text-align:center;font-size:18px}#load a{color:var(--ink)}
 #acts{display:flex;gap:8px;margin-top:12px}
 #do{flex:1;background:var(--go);color:#fff;font-size:19px;min-height:58px;font-weight:750}
@@ -117,13 +117,14 @@ button.photo{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 <dialog id="list" aria-label="Stops"><div><header><h2>Stops</h2><button data-close>Close</button></header>
  <div class="chips" id="chips"></div><div id="rows"></div></div></dialog>
+<dialog id="pick" aria-label="Which point?"><div><header><h2>Which one?</h2><button data-close>Close</button></header><div id="picks"></div></div></dialog>
 <dialog id="menu" aria-label="Menu"><div><header><h2>Choose a drive</h2><button data-close>Close</button></header>
  <div id="jobs"></div>
  <p id="sync" role="status"></p>
  <button id="copy" style="width:100%;margin-top:8px;background:var(--go);color:#fff">Copy my results</button><button id="file" style="width:100%;margin-top:8px">Save answers file</button><textarea id="out" readonly hidden aria-label="Results"></textarea>
  <h3>Map key</h3>
  <div class="key"><span class="dot">1</span><span>Still to do, in driving order</span><span class="dot fixed">✓</span><span>Fixed</span><span class="dot not">✕</span><span>Not fixed (at least one finding)</span><span class="dot unsure">?</span><span>Can’t tell</span><span class="dot photo">●</span><span>Photo taken, waiting for review</span></div>
- <h3>Good to know</h3><p>Pins mark the findings, not parking. Park legally nearby. Your answers are saved here and in Copy my results. They don’t change the review viewer by themselves. This page doesn’t record a ride track.</p>
+ <h3>Good to know</h3><p>Zoom in and tap any dot to open just that pole or place. Pins mark the findings, not parking. Park legally nearby. Your answers are saved here and in Copy my results. They don’t change the review viewer by themselves. This page doesn’t record a ride track.</p>
  <a class="b" id="ride" href="./">Open scooter rides</a></div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -156,11 +157,13 @@ const answerOf=i=>({...ANSWERS,photo:'Photo taken'})[result(i)]||''
 const pics=i=>i.need==='photo'
 
 // Drives come with the encrypted stop list, so new ones need no change here.
-let D,R,photos=[],AKEY=null,JOBS={},job='',cur={},me=null,watch=null,follow=false,open=false,map,labels,pins,mine
+let D,R,photos=[],AKEY=null,JOBS={},job='',cur={},me=null,watch=null,follow=false,open=false,map,labels,pins,dots,mine,point=null
 const jobStops=j=>D.stops.filter(s=>s.route===j)
 const items=s=>s.spots.flatMap(x=>x.items)
 const left=s=>items(s).filter(i=>!answerOf(i)).length
-const state=s=>{const a=items(s).map(result);return left(s)?'todo':a.includes('not')?'not':a.includes('unsure')?'unsure':a.includes('photo')?'photo':'fixed'}
+const stateOf=list=>{const a=list.map(result);return a.some(v=>!v)?'todo':a.includes('not')?'not':a.includes('unsure')?'unsure':a.includes('photo')?'photo':'fixed'}
+const spotName=x=>x.street+(x.side?' · '+x.side+' side':'')+(x.where?' · '+x.where:'')
+const state=s=>stateOf(items(s))
 const mark=s=>({fixed:'✓',not:'✕',unsure:'?',photo:'●',todo:s.n})[state(s)]
 const feet=(a,b)=>Math.hypot((b[1]-a[1])*Math.cos(a[0]*Math.PI/180)*364320,(b[0]-a[0])*364320)
 const far=f=>f<1000?Math.round(f/10)*10+' ft':(f/5280).toFixed(1)+' mi'
@@ -207,27 +210,60 @@ async function refreshList(){
 const wide=()=>innerWidth>innerHeight&&innerHeight<=520
 function center(s){
  follow=false;$('loc').classList.remove('on')
- const z=Math.max(map.getZoom(),17)
+ const z=Math.max(map.getZoom(),poles(s)>1?19:s.spots.length>1?18:17)
  const p=map.project(s.p,z).add(wide()?[innerWidth*.25,0]:[0,($('sheet').offsetHeight-$('top').offsetHeight)/2])
  map.setView(map.unproject(p,z),z,{animate:false})
 }
 function overview(){
  map.fitBounds(jobStops(job).map(s=>s.p),{paddingTopLeft:[30,$('top').offsetHeight+30],paddingBottomRight:wide()?[innerWidth*.52,20]:[30,$('sheet').offsetHeight+24],animate:false})
 }
-function select(s,show=true){job=s.route;cur[job]=s.key;place();draw();if(show)center(s)}
+function select(s,show=true){point=null;job=s.route;cur[job]=s.key;place();draw();if(show)center(s)}
 
 function drawMap(s){
  pins.clearLayers()
  L.marker(D.park.p,{interactive:false,keyboard:false,icon:L.divIcon({className:'pin car',html:'<b>P</b>',iconSize:[0,0]})}).addTo(pins)
- if(s.spots.length>1)for(const x of s.spots)L.marker(x.p,{interactive:false,keyboard:false,zIndexOffset:500,icon:L.divIcon({className:'at',html:'<b></b>',iconSize:[0,0]})}).addTo(pins)
  for(const x of jobStops(job)){
   const on=x===s
   L.marker(x.p,{title:'Stop '+x.n+' · '+x.name,zIndexOffset:on?900:state(x)==='todo'?100:0,icon:L.divIcon({className:'pin '+state(x)+(on?' on':''),html:'<b>'+mark(x)+'</b>',iconSize:[0,0]})})
-   .on('click',()=>select(x,false)).addTo(pins)
+   .on('click',e=>{const o=e.originalEvent;if(o?.clientX||o?.clientY)tapAt(map.mouseEventToContainerPoint(o));else select(x,false)}).addTo(pins)
  }
+ drawDots()
+}
+// Zoomed in, every pole or place at a stop with several gets its own dot.
+const near=()=>map.getZoom()>=17
+function drawDots(){
+ if(!map)return
+ dots.clearLayers();const now=current(),b=map.getBounds().pad(.1)
+ for(const s of jobStops(job)){
+  if(s.spots.length<2||!near()&&s!==now)continue
+  s.spots.forEach((x,i)=>{
+   if(!b.contains(x.p))return
+   const st=stateOf(x.items),on=point?.key===s.key&&point.i===i
+   L.marker(x.p,{interactive:false,keyboard:false,zIndexOffset:1000,icon:L.divIcon({className:'pt '+st+(s===now?' here':'')+(on?' on':''),html:'<b>'+({fixed:'✓',not:'✕',unsure:'?'}[st]||'')+'</b>',iconSize:[0,0]})}).addTo(dots)
+  })
+ }
+}
+// A tap opens the closest point. When others are about as close, it asks which one.
+function tapAt(p){
+ const hits=[],add=(at,s,i)=>{const d=map.latLngToContainerPoint(at).distanceTo(p);if(d<=26)hits.push({d,s,i})}
+ for(const s of jobStops(job)){add(s.p,s,null);if(near()&&s.spots.length>1)s.spots.forEach((x,i)=>add(x.p,s,i))}
+ if(!hits.length)return
+ hits.sort((a,b)=>a.d-b.d)
+ const close=hits.filter(h=>h.d<=hits[0].d+10)
+ if(close.length<2)return openPoint(hits[0].s,hits[0].i)
+ $('picks').replaceChildren(...close.map(({s,i})=>{
+  const x=s.spots[i],list=x?x.items:items(s),st=stateOf(list),todo=list.filter(i=>!answerOf(i)).length
+  return el('button',{className:'row',onclick:()=>{$('pick').close();openPoint(s,i)}},el('span',{className:'dot '+st,style:'flex:none',textContent:x?({fixed:'✓',not:'✕',unsure:'?',photo:'●'}[st]||''):mark(s)}),
+   el('span',{},el('b',{textContent:x?spotName(x):'Stop '+s.n+' · '+s.name}),el('small',{textContent:(x?(x.pole?'Signal pole':x.items[0].item+(list.length>1?' + '+(list.length-1)+' more':'')):what(s))+' · '+(todo?todo+' of '+list.length+' left':'answered')})))}))
+ $('pick').showModal()
+}
+function openPoint(s,i){
+ if(i==null)return select(s,false)
+ job=s.route;cur[job]=s.key;point={key:s.key,i};open=true;$('toast').hidden=true;place();draw()
 }
 function draw(){
  const all=jobStops(job),s=current(),st=state(s)
+ if(!open||point?.key!==s.key||!s.spots[point.i])point=null
  const n=v=>all.reduce((t,x)=>t+items(x).filter(i=>val('a:'+i.id)===v).length,0),togo=all.filter(x=>state(x)==='todo').length
  const tally=n('not')?n('not')+' not fixed':''
  $('name').replaceChildren(JOBS[job],el('small',{textContent:(togo?togo+' of '+all.length+' stops left':'All stops answered')+(tally?' · '+tally:'')}))
@@ -235,7 +271,7 @@ function draw(){
  const ph=photos[s.spots.find(x=>x.ph!=null)?.ph]
  $('thumb').hidden=!ph;if(ph)$('thumb').src=ph
  $('st').textContent=s.n+' · '+s.name
- $('wh').textContent=what(s)
+ $('wh').textContent=point?spotName(s.spots[point.i]):what(s)
  dist(s)
  const scooter=D.drives.find(d=>d.id===job).by==='scooter'
  $('drive').textContent=(scooter?'Go to stop ':'Drive to stop ')+s.n
@@ -245,13 +281,13 @@ function draw(){
  const a=items(s),single=a.length===1&&!pics(a[0])
  $('one').hidden=!single;$('do').hidden=single
  if(single)answers($('one'),val('a:'+a[0].id),v=>answer(s,v))
- else $('do').textContent=open?(left(s)?left(s)+' left here · Next stop':'Next stop'):left(s)===a.length?(a.every(pics)?'Photo or answer':'Check '+a.length+' findings'):left(s)?'Finish '+left(s)+' of '+a.length+' findings':'Change answers'
+ else $('do').textContent=point?'Back to map':open?(left(s)?left(s)+' left here · Next stop':'Next stop'):left(s)===a.length?(a.every(pics)?'Photo or answer':'Check '+a.length+' findings'):left(s)?'Finish '+left(s)+' of '+a.length+' findings':'Change answers'
  noteState(s)
  $('more').hidden=!open;if(open)details(s)
  $('grab').setAttribute('aria-expanded',open)
  drawMap(s)
 }
-function dist(s){const n=items(s).length;const v=n===1&&answerOf(items(s)[0]);$('ds').textContent=(v?v:n+(n>1?' findings':' finding')+(n>1&&!left(s)?' answered':''))+' · '+far(feet(from(),s.p))+(me?' away':' from '+D.park.name)}
+function dist(s){const list=point?s.spots[point.i].items:items(s),n=list.length,v=n===1&&answerOf(list[0]);$('ds').textContent=(v?v:n+(n>1?' findings':' finding')+(n>1&&list.every(answerOf)?' answered':''))+' · '+far(feet(from(),s.p))+(me?' away':' from '+D.park.name)}
 function noteState(s){
  const has=!!val('n:'+s.key).trim()
  const m=items(s).filter(wants),got=m.length&&m.every(reading)
@@ -283,15 +319,17 @@ function group(s,title,list){
  return el('div',{className:'find'},el('h4',{textContent:title+' · all '+list.length}),el('p',{textContent:[...new Set(list.map(i=>i.check).filter(Boolean))].join(' ')}),answers(el('div',{className:'ans'}),same,v=>set(list,v)),each)
 }
 function details(s){
- const box=$('more'),top=box.dataset.key===s.key?box.scrollTop:0
- box.dataset.key=s.key;box.replaceChildren()
+ const list=point?[s.spots[point.i]]:s.spots,found=list.flatMap(x=>x.items),id=s.key+(point?'/'+point.i:'')
+ const box=$('more'),top=box.dataset.key===id?box.scrollTop:0
+ box.dataset.key=id;box.replaceChildren()
+ if(point)box.append(el('button',{className:'whole',textContent:'Show all '+s.spots.length+' points at this stop',onclick:()=>{point=null;draw()}}))
  const notes=new Set,many=items(s).length>1
- if(many&&!poles(s)&&!items(s).some(pics)){
-  const a=items(s),v=val('a:'+a[0].id),same=a.every(i=>val('a:'+i.id)===v)?v:''
+ if(found.length>1&&!list.some(x=>x.pole)&&!found.some(pics)){
+  const a=found,v=val('a:'+a[0].id),same=a.every(i=>val('a:'+i.id)===v)?v:''
   box.append(el('h3',{textContent:'Same answer for all '+a.length}),answers(el('div',{className:'ans'}),same,v=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}))
  }
- for(const x of s.spots){
-  const g=el('div',{className:'spot'},el('h3',{textContent:x.street+(x.side?' · '+x.side+' side':'')+(x.where?' · '+x.where:'')}))
+ for(const x of list){
+  const g=el('div',{className:'spot'},el('h3',{textContent:spotName(x)}))
   if(photos[x.ph])g.append(el('img',{src:photos[x.ph],alt:'Earlier footage near '+x.street}))
   if(x.note&&!notes.has(x.note)){notes.add(x.note);g.append(el('p',{textContent:x.note}))}
   if(x.pole){
@@ -405,9 +443,10 @@ setInterval(()=>{if(!document.hidden)refreshList()},300000)
 $('do').onclick=()=>{
  const s=current()
  if(!open)return reveal(true)
+ if(point)return reveal(false)
  advance(s);open=false;place();draw();center(current())
 }
-const reveal=v=>{open=v;$('toast').hidden=true;draw()}
+const reveal=v=>{open=v;point=null;$('toast').hidden=true;draw()}
 $('head').onclick=()=>reveal(!open)
 $('noteBtn').onclick=()=>{
  reveal(true)
@@ -503,6 +542,8 @@ async function load(){
  ;[D,R]=await Promise.all([pack('drive-stops.enc',{cache:'no-cache'}),fetch('streets.json').then(r=>{if(!r.ok)throw Error('download');return r.json()})])
  if(D.photos)pack('drive-photos.enc').then(p=>{photos=p;if(!typing())draw()}).catch(()=>{})
 }
+// Keeps a copy of this page and its lists on the phone, so it still opens with no signal.
+if(!window.fieldData&&navigator.serviceWorker)navigator.serviceWorker.register('drive-sw.js',{scope:'drive.html'}).catch(()=>{})
 load().then(()=>{
  setup();checked=Date.now()
  try{const a=JSON.parse(store.get(MARKS+'_at')||'{}');if(JOBS[a.job])job=a.job;cur=a.cur||{};spots=a.spots||{}}catch{}
@@ -511,9 +552,10 @@ load().then(()=>{
  map=L.map('map',{zoomControl:false,preferCanvas:true,maxZoom:20,minZoom:12})
  L.polyline(R.lines,{color:'#d2cdc1',weight:9,interactive:false}).addTo(map)
  L.polyline(R.lines,{color:'#fff',weight:6,interactive:false}).addTo(map)
- labels=L.layerGroup().addTo(map);pins=L.layerGroup().addTo(map);mine=L.layerGroup().addTo(map)
+ labels=L.layerGroup().addTo(map);pins=L.layerGroup().addTo(map);dots=L.layerGroup().addTo(map);map.on('click',e=>tapAt(e.containerPoint));mine=L.layerGroup().addTo(map)
  map.on('dragstart',()=>{follow=false;$('loc').classList.remove('on')})
  map.on('moveend',()=>{
+  drawDots()
   labels.clearLayers()
   if(map.getZoom()<16)return
   const b=map.getBounds(),used=[]
