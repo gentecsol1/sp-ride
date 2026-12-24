@@ -158,7 +158,7 @@ button,select{touch-action:manipulation;cursor:pointer}
 <button id="bm" class="btn">Sat</button><button id="ctr" class="btn">◎ Locate</button><button id="menu" disabled class="btn" aria-label="Menu"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg></button>
 <div id="near" class="card"><svg viewBox="0 0 40 40" id="narr"><path d="M20 3l11 30-11-7-11 7z" fill="#d7261e"/></svg><div id="ntx" style="flex:1">Waiting for GPS…</div><button id="go" disabled>Go</button></div>
 <button id="checkPill" hidden aria-label="Ride mode and field stops"></button>
-<dialog id="hillPlan"><header><b>H1 · Hills by car</b><button id="hillClose">Exit drive</button></header>
+<dialog id="hillPlan"><header><b>Hills (car, optional)</b><button id="hillClose">Exit drive</button></header>
 <strong>Optional · 9 stops · 13 findings</strong>
 <p>Scooter tracking pauses while this list is open. Use Apple Maps for each leg. Pins mark evidence locations. Loma Vista is public access only. Skip any private approach. Park legally and walk only where accessible. Skip steep or private approaches.</p>
 <small>Take a wide view, then a low side view. Visited stays on this device and does not resolve a finding.</small>
@@ -1124,10 +1124,10 @@ hill.onclose=()=>{lastQ=null;if(imported?.coverage)imported.coverage.previous=nu
 
 
 // Display names only. Ride IDs stay the same for bookmarks, history and sync.
-const rideNames={'Audit A29':['A3','Downtown'],'Audit A26':['A5','Teague Dr hills, optional'],'Audit A28':['Old A3','12th St to Green St'],'Audit A24':['Old A1','Ventura St to Stanford St'],'Audit A25':['Old A2','Main St to Railroad Ave'],'Audit A27':['Old A1 + A2','Combined ride'],'Audit A11':['Day 9','Santa Barbara St to Main St']}
+const rideNames={'Audit A29':'Downtown (scooter)','Audit A26':'Teague Dr hills (scooter, optional)','Audit A28':'Older · 12th St to Green St','Audit A24':'Older · Ventura St to Stanford St','Audit A25':'Older · Main St to Railroad Ave','Audit A27':'Older · Ventura and Main combined','Audit A11':'Day 9 · Santa Barbara St to Main St'}
 const olderRides=new Set(['Audit A28','Audit A24','Audit A25','Audit A27','Audit A11'])
 function nameRides(rides){
-  for(const [id,[loop,title]] of Object.entries(rideNames))if(rides[id])Object.assign(rides[id],{title,name:loop+' · '+title})
+  for(const [id,name] of Object.entries(rideNames))if(rides[id])Object.assign(rides[id],{name,title:name,loop:name})
 }
 function fieldMenu(){
   const menus=$('loop')
@@ -1155,10 +1155,10 @@ function fieldMenu(){
   if(!archiveMode){
     const drives=document.createElement('optgroup')
     drives.label='Drive and stop'
-    for(const [id,name] of [['A3','A3 · Downtown'],['C1','C1 · West side'],['C2','C2 · East side']])drives.append(new Option(name+' · by car','drive:'+id))
-    drives.append(new Option('H1 · Hills, optional','hills9'))
-    menus.append(drives)
-  }else menus.add(new Option('H1 · Hills, optional','hills9'))
+    drives.append(new Option('Field checks (car)','drive'))
+    drives.append(new Option('Hills (car, optional)','hills9'))
+    menus.prepend(drives)
+  }else menus.add(new Option('Hills (car, optional)','hills9'))
   menus.add(new Option('Open GPX…','gpx'))
   menus.value=imported?.id||(imported?'gpx':String(cur))
 }
@@ -1550,7 +1550,7 @@ function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><sma
   ${!library?'<button id="retryField">Retry built-in routes</button>':''}
   <input id="file" type="file" accept=".gpx,application/gpx+xml" hidden>
   <button id="import">Open another GPX file</button><div id="msg" role="alert"></div>
-  <small>A3 is the current downtown ride. A5 is an optional ride in the hills. Drives with stops are in the route list. Older rides and their progress are under Show archived routes. Green shows GPS travel only. Check posted signs and crossings. Walk on sidewalks. Imported files last until reload.</small>
+  <small>Downtown is the current ride. Teague Dr hills is optional. Drives with stops are in the route list. Older rides and their progress are under Show archived routes. Green shows GPS travel only. Check posted signs and crossings. Walk on sidewalks. Imported files last until reload.</small>
   ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Original map</button>':''}
   <button id="history">Ride history</button>
 
@@ -1629,7 +1629,7 @@ let wid=null;function startGPS(){if(!navigator.geolocation){$('gps').textContent
 $('gps').onclick=startGPS;
 $('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');if(me)map.setView(me,Math.max(map.getZoom(),17))};
 $('loop').onchange=e=>{stopGuide();const id=e.target.value
-  if(id.startsWith('drive:')){e.target.value=imported?.id||(imported?'gpx':String(cur));flush(true);location.href='drive.html?list='+id.slice(6);return}
+  if(id==='drive'){e.target.value=imported?.id||(imported?'gpx':String(cur));flush(true);location.href='drive.html';return}
   if(id==='hills9'){openHills();return}
   if(library?.[id]){openTrack(library[id].xml,id);return}
   if(id==='gpx'){e.target.value=imported?.id||(imported?'gpx':cur);panel();return}

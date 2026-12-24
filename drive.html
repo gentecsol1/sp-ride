@@ -128,7 +128,6 @@ dialog h3{font-size:16px;margin:20px 0 8px}
 <script>
 {
 const $=id=>document.getElementById(id)
-const JOBS={A3:'A3 · Downtown',C1:'C1 · West side',C2:'C2 · East side'}
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}}}
 
@@ -152,7 +151,8 @@ function put(k,v){marks[k]=[v,Math.max(Date.now(),(marks[k]?.[1]||0)+1)]}
 const ANSWERS={fixed:'Fixed',not:'Not fixed',unsure:'Can’t tell'}
 const answerOf=i=>ANSWERS[val('a:'+i.id)]||''
 
-let D,R,photos=[],AKEY=null,job='A3',cur={},me=null,watch=null,follow=false,open=false,map,labels,pins,mine
+// Drives come with the encrypted stop list, so new ones need no change here.
+let D,R,photos=[],AKEY=null,JOBS={},job='',cur={},me=null,watch=null,follow=false,open=false,map,labels,pins,mine
 const jobStops=j=>D.stops.filter(s=>s.route===j)
 const items=s=>s.spots.flatMap(x=>x.items)
 const left=s=>items(s).filter(i=>!answerOf(i)).length
@@ -163,7 +163,11 @@ const far=f=>f<1000?Math.round(f/10)*10+' ft':(f/5280).toFixed(1)+' mi'
 const from=()=>me||D.park.p
 const measured=i=>{const m=/^([\d.]+) (inches|percent|feet)\b/.exec(i.seen||'');return m&&{was:String(+m[1]),unit:m[2]}}
 const reading=i=>val('r:'+i.id)&&measured(i)?val('r:'+i.id)+' '+measured(i).unit:''
-const what=s=>{const a=items(s);return a[0].item+(a.length>1?' + '+(a.length-1)+' more here':'')}
+const NEEDS={measure:'Measure',look:'Look',test:'Test'}
+const needs=s=>[...new Set(items(s).map(i=>NEEDS[i.need]).filter(Boolean))].join(' + ')
+const wants=i=>i.need==='measure'&&measured(i)
+const poles=s=>s.spots.filter(x=>x.pole).length
+const what=s=>{const a=items(s),n=needs(s),p=poles(s);if(p)return 'Test '+p+' signal pole'+(p>1?'s':'')+(p<s.spots.length?' + '+(s.spots.length-p)+' more to check':'');return (n?n+' · ':'')+a[0].item+(a.length>1?' + '+(a.length-1)+' more here':'')+(a.length===1&&wants(a[0])?' · recorded '+a[0].seen:'')}
 
 function current(){
  const all=jobStops(job)
@@ -207,8 +211,9 @@ function draw(){
  $('st').textContent=s.n+' · '+s.name
  $('wh').textContent=what(s)
  dist(s)
- $('drive').textContent='Drive to stop '+s.n
- $('drive').href='https://maps.apple.com/?daddr='+s.p.join(',')+'&dirflg=d'
+ const scooter=D.drives.find(d=>d.id===job).by==='scooter'
+ $('drive').textContent=(scooter?'Go to stop ':'Drive to stop ')+s.n
+ $('drive').href='https://maps.apple.com/?daddr='+s.p.join(',')+'&dirflg='+(scooter?'w':'d')
  $('go').hidden=open;$('drive').hidden=st!=='todo'
  // One finding: answer it right here. Several: each gets its own answer in the details.
  const a=items(s),single=a.length===1
@@ -223,7 +228,8 @@ function draw(){
 function dist(s){const n=items(s).length;const v=n===1&&answerOf(items(s)[0]);$('ds').textContent=(v?v:n+(n>1?' findings':' finding')+(n>1&&!left(s)?' answered':''))+' · '+far(feet(from(),s.p))+(me?' away':' from '+D.park.name)}
 function noteState(s){
  const has=!!val('n:'+s.key).trim()
- $('noteBtn').textContent=has?'Note ✓':'Note';$('noteBtn').classList.toggle('has',has)
+ const m=items(s).filter(wants),got=m.length&&m.every(reading)
+ $('noteBtn').textContent=m.length?(got?'Reading ✓':'Reading'):has?'Note ✓':'Note';$('noteBtn').classList.toggle('has',has)
 }
 function answers(box,now,pick){
  box.replaceChildren(...Object.entries(ANSWERS).map(([v,t])=>{
@@ -231,26 +237,40 @@ function answers(box,now,pick){
  return box
 }
 const shown=new Set
+// One tap answers every finding in a group. Open it to answer them one by one.
+function group(s,title,list){
+ const v=val('a:'+list[0].id),same=list.every(i=>val('a:'+i.id)===v)?v:'',done=list.filter(answerOf).length,k='g'+list[0].id
+ const set=(a,v)=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}
+ const each=el('details',{open:shown.has(k)},el('summary',{textContent:'One by one · '+done+' of '+list.length+' answered'}))
+ each.ontoggle=()=>{if(each.open)shown.add(k);else shown.delete(k)}
+ for(const i of list)each.append(el('div',{className:'find'},el('h4',{textContent:i.item+' · #'+i.id}),...(measured(i)?[el('p',{textContent:'Recorded '+i.seen+' · allowed '+i.want.toLowerCase()}),measureBox(i)]:[]),answers(el('div',{className:'ans'}),val('a:'+i.id),v=>set([i],v))))
+ return el('div',{className:'find'},el('h4',{textContent:title+' · all '+list.length}),el('p',{textContent:[...new Set(list.map(i=>i.check).filter(Boolean))].join(' ')}),answers(el('div',{className:'ans'}),same,v=>set(list,v)),each)
+}
 function details(s){
  const box=$('more'),top=box.dataset.key===s.key?box.scrollTop:0
  box.dataset.key=s.key;box.replaceChildren()
  const notes=new Set,many=items(s).length>1
- if(many){
+ if(many&&!poles(s)){
   const a=items(s),v=val('a:'+a[0].id),same=a.every(i=>val('a:'+i.id)===v)?v:''
   box.append(el('h3',{textContent:'Same answer for all '+a.length}),answers(el('div',{className:'ans'}),same,v=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}))
  }
  for(const x of s.spots){
-  const g=el('div',{className:'spot'},el('h3',{textContent:x.street+(x.side?' · '+x.side+' side':'')}))
+  const g=el('div',{className:'spot'},el('h3',{textContent:x.street+(x.side?' · '+x.side+' side':'')+(x.where?' · '+x.where:'')}))
   if(photos[x.ph])g.append(el('img',{src:photos[x.ph],alt:'Earlier footage near '+x.street}))
   if(x.note&&!notes.has(x.note)){notes.add(x.note);g.append(el('p',{textContent:x.note}))}
+  if(x.pole){
+   for(const [title,list] of [['Button, sound and signs',x.items.filter(i=>!i.ground)],['Ground space and button position',x.items.filter(i=>i.ground)]])if(list.length)g.append(group(s,title,list))
+   box.append(g);continue
+  }
   let why=''
   for(const i of x.items){
    const dl=el('dl')
-   for(const [k,t] of [['Finding',i.found],['Recorded',i.seen],['Allowed',i.want]])if(t)dl.append(el('dt',{textContent:k}),el('dd',{textContent:t}))
-   const f=el('div',{className:'find'},el('h4',{textContent:i.item+(/^\d+$/.test(i.id)?' · #'+i.id:'')}),dl)
+   for(const [k,t] of [['Finding',i.found],['Recorded',i.seen],['Allowed',i.want],['On site',i.check],['Fixed if',i.fix]])if(t)dl.append(el('dt',{textContent:k}),el('dd',{textContent:t}))
+   const f=el('div',{className:'find'},el('h4',{textContent:(NEEDS[i.need]?NEEDS[i.need]+' · ':'')+i.item+(/^\d+$/.test(i.id)?' · #'+i.id:'')}),dl)
    if(i.why&&i.why!==why)f.append(el('p',{className:'why'},el('b',{textContent:'Why it’s still open: '}),i.why))
    if(many)f.append(answers(el('div',{className:'ans'}),val('a:'+i.id),v=>{put('a:'+i.id,v);cur[job]=s.key;keep();draw()}))
-   if(measured(i)){
+   if(wants(i))f.append(measureBox(i))
+   else if(measured(i)){
     const m=el('details',{open:!!reading(i)||shown.has(i.id)},el('summary',{textContent:'Add a measurement (optional)'}),measureBox(i))
     m.ontoggle=()=>{if(m.open)shown.add(i.id);else shown.delete(i.id)}
     f.append(m)
@@ -271,11 +291,11 @@ function measureBox(i){
  const box=el('input',{id:'meas'+i.id,inputMode:'decimal',autocomplete:'off',maxLength:12,value:val(k)})
  const same=el('button',{type:'button',textContent:'Same: '+was})
  const show=()=>same.setAttribute('aria-pressed',val(k)!==''&&+val(k)===+was)
- const set=v=>{put(k,v!==''&&Number.isFinite(+v)?v:'');keep();show()}
+ const set=v=>{put(k,v!==''&&Number.isFinite(+v)?v:'');keep();show();noteState(current())}
  box.oninput=()=>{const v=box.value.replace(',','.').replace(/[^\d.]/g,'').replace(/(\..*)\./g,'$1');if(v!==box.value)box.value=v;set(v)}
  same.onclick=()=>{box.value=was;set(was)}
  show()
- return el('div',{className:'meas'},el('label',{htmlFor:'meas'+i.id,textContent:'Your measurement'}),el('div',{},box,el('span',{textContent:unit}),same))
+ return el('div',{className:'meas'},el('label',{htmlFor:'meas'+i.id,textContent:wants(i)?'Your reading · originally '+i.seen:'Your measurement'}),el('div',{},box,el('span',{textContent:unit}),same))
 }
 let timer=0
 function toast(text,undo){
@@ -287,7 +307,7 @@ function answer(s,v){
  const k='a:'+items(s)[0].id,old=val(k)
  put(k,v);if(v)advance(s);else cur[job]=s.key
  open=false;keep();place();draw();center(current())
- if(v)toast('Stop '+s.n+': '+ANSWERS[v].toLowerCase()+(saved?'':' · not saved on this phone'),()=>{
+ if(v)toast('Stop '+s.n+': '+ANSWERS[v].toLowerCase()+(wants(items(s)[0])&&!reading(items(s)[0])?' · no reading':'')+(saved?'':' · not saved on this phone'),()=>{
   put(k,old);job=s.route;cur[job]=s.key;keep();place();draw();center(s)
  })
 }
@@ -353,7 +373,7 @@ const reveal=v=>{open=v;$('toast').hidden=true;draw()}
 $('head').onclick=()=>reveal(!open)
 $('noteBtn').onclick=()=>{
  reveal(true)
- const to=$('note')
+ const i=items(current()).find(i=>wants(i)&&!reading(i)),to=i?$('meas'+i.id):$('note')
  to.focus({preventScroll:true});to.scrollIntoView({block:'center'})
 }
 let y0=0,dragged=false
@@ -382,7 +402,7 @@ function drawList(){
  const a=filter==='near'?D.stops.filter(s=>state(s)==='todo').sort((x,y)=>feet(from(),x.p)-feet(from(),y.p)):jobStops(job).filter(s=>state(s)===filter)
  $('rows').replaceChildren(...a.map(s=>el('button',{className:'row',onclick:()=>{$('list').close();open=false;select(s)}},
   el('span',{className:'dot '+state(s),style:'flex:none',textContent:mark(s)}),
-  el('span',{},el('b',{textContent:s.name}),el('small',{textContent:(filter==='near'?s.route+' · ':'')+what(s)+' · '+far(feet(from(),s.p))}),
+  el('span',{},el('b',{textContent:s.name}),el('small',{textContent:(filter==='near'?JOBS[s.route]+' · ':'')+what(s)+' · '+far(feet(from(),s.p))}),
    ...items(s).filter(reading).map(i=>el('small',{textContent:'Measured '+reading(i)+' · '+i.item})),val('n:'+s.key).trim()?el('small',{textContent:'Note: '+val('n:'+s.key).trim()}):''))))
  if(!a.length)$('rows').append(el('p',{textContent:'No stops here.'}))
 }
@@ -391,7 +411,7 @@ $('menuBtn').onclick=()=>{
  $('out').hidden=true;$('copy').textContent='Copy my results'
  $('jobs').replaceChildren(...Object.keys(JOBS).map(j=>{
   const a=jobStops(j),n=a.filter(s=>state(s)==='todo').length,checks=a.reduce((t,s)=>t+items(s).length,0)
-  const b=el('button',{className:'job',onclick:()=>{job=j;open=false;place();draw();overview();$('menu').close()}},el('span',{},el('b',{textContent:JOBS[j]}),el('small',{textContent:n+' of '+a.length+' stops left · '+checks+' findings'+(D.miles?.[j]?' · about '+D.miles[j]+' mi loop':'')})))
+  const b=el('button',{className:'job',onclick:()=>{job=j;open=false;place();draw();overview();$('menu').close()}},el('span',{},el('b',{textContent:JOBS[j]}),el('small',{textContent:n+' of '+a.length+' stops left · '+checks+' findings'+(D.drives.find(d=>d.id===j).miles?' · about '+D.drives.find(d=>d.id===j).miles+' mi loop':'')})))
   b.setAttribute('aria-pressed',j===job);return b}))
  $('menu').showModal()
 }
@@ -404,7 +424,7 @@ $('copy').onclick=async()=>{
  for(const s of D.stops){
   const note=val('n:'+s.key).trim(),a=items(s)
   if(!note&&!a.some(i=>answerOf(i)||reading(i)))continue
-  lines.push(s.route+' stop '+s.n+' · '+s.name+'\n'+a.map(i=>'  '+(/^\d+$/.test(i.id)?'#'+i.id+' ':'')+i.item+': '+(answerOf(i)||'not answered')+(reading(i)?' · measured '+reading(i)+' (recorded '+i.seen+')':'')).join('\n')+(note?'\n  Note: '+note:''))
+  lines.push(JOBS[s.route]+' · stop '+s.n+' · '+s.name+'\n'+a.map(i=>'  '+(/^\d+$/.test(i.id)?'#'+i.id+' ':'')+i.item+': '+(answerOf(i)||'not answered')+(reading(i)?' · measured '+reading(i)+' (recorded '+i.seen+')':'')).join('\n')+(note?'\n  Note: '+note:''))
  }
  const text=lines.join('\n\n')||'Nothing marked yet.'
  $('out').value=text;$('out').hidden=false
@@ -425,9 +445,10 @@ async function load(){
  if(!k)throw Error('key')
  AKEY=await crypto.subtle.importKey('raw',Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4)),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt','encrypt'])
  ;[D,R]=await Promise.all([pack('drive-stops.enc'),fetch('streets.json').then(r=>{if(!r.ok)throw Error('download');return r.json()})])
- pack('drive-photos.enc').then(p=>{photos=p;if(!typing())draw()}).catch(()=>{})
+ if(D.photos)pack('drive-photos.enc').then(p=>{photos=p;if(!typing())draw()}).catch(()=>{})
 }
 load().then(()=>{
+ JOBS=Object.fromEntries(D.drives.map(d=>[d.id,d.name]));job=D.drives[0].id
  try{const a=JSON.parse(store.get(MARKS+'_at')||'{}');if(JOBS[a.job])job=a.job;cur=a.cur||{}}catch{}
  const ask=new URLSearchParams(location.search).get('list');if(JOBS[ask])job=ask
  map=L.map('map',{zoomControl:false,preferCanvas:true,maxZoom:20,minZoom:12})
