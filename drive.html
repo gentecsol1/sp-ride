@@ -20,7 +20,6 @@ button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 1
 .lbl{white-space:nowrap;font:600 12px system-ui;color:#5d5a52;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 .lbl span{position:absolute;transform:translate(-50%,-50%) rotate(var(--a))}
 .pin b{position:absolute;left:-15px;top:-15px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:2px solid #fff;color:#fff;background:var(--todo);font:750 13px system-ui;box-shadow:0 1px 4px #0006}
-.pin.done b{background:var(--done)}.pin.skip b{background:var(--skip)}
 .pin.on b{transform:scale(1.35);box-shadow:0 0 0 4px var(--ink)}
 .pin.car b{background:var(--ink);border-radius:9px}
 .me b{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:#1769d2;border:4px solid #fff;box-shadow:0 0 0 2px #1769d2}
@@ -63,6 +62,14 @@ textarea{width:100%;min-height:72px;border:1px solid #9fb2ae;border-radius:12px;
 .two{display:flex;gap:8px;margin-top:10px}.two>*{flex:1}
 a.b{display:grid;place-items:center;min-height:48px;border-radius:14px;background:#e8f0ee;font-weight:650;text-decoration:none;text-align:center;padding:8px}
 #drive{flex:none;margin-top:12px;background:#1769d2;color:#fff;font-size:18px;font-weight:750;min-height:54px}
+#go{display:flex;gap:8px;flex:none;margin-top:12px}#go #drive{flex:1;margin:0}#go button{min-height:54px}#noteBtn.has{background:#fff4d8}
+.ans{display:flex;gap:8px;flex:none}.ans button{flex:1;padding:8px 4px;min-height:52px;background:#fff;border:2px solid var(--c);color:var(--c);font-weight:750}
+.ans [data-v=fixed]{--c:#0b7a45}.ans [data-v=not]{--c:#b3231a}.ans [data-v=unsure]{--c:#55606a}
+.ans [aria-pressed=true]{background:var(--c);color:#fff}
+#acts .ans{flex:1}#acts .ans button{min-height:58px;font-size:17px}
+.pin b{background:#103f43}.dot{width:30px;height:30px;border-radius:50%;background:#103f43;color:#fff;display:grid;place-items:center;font:750 13px system-ui;flex:none}.pin.fixed b,.dot.fixed{background:#0b7a45}.pin.not b,.dot.not{background:#c8281e}.pin.unsure b,.dot.unsure{background:#6a6f73}
+.pin.on b{box-shadow:0 0 0 4px #ffb000}.pin.car b{background:#fff;color:var(--ink);border-color:var(--ink)}
+.find h4{margin:0 0 6px;font-size:16px}.find .ans{margin-top:10px}.find details{margin-top:10px}.find summary{min-height:44px;display:flex;align-items:center;color:#175a9e;font-weight:650;cursor:pointer}.find .meas{margin-top:0}
 #sync{font-size:14px;color:var(--soft)}
 .spot{margin-top:14px;border-top:3px solid var(--ink);padding-top:10px}.spot h3{margin:0 0 6px}
 .at b{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:#ffb000;border:2px solid var(--ink)}
@@ -70,7 +77,6 @@ a.b{display:grid;place-items:center;min-height:48px;border-radius:14px;backgroun
 #acts{display:flex;gap:8px;margin-top:12px}
 #do{flex:1;background:var(--go);color:#fff;font-size:19px;min-height:58px;font-weight:750}
 #do.undo{background:#e8f0ee;color:var(--ink)}
-#skip,#noteBtn{min-height:58px}#noteBtn.has{background:#fff4d8}
 #toast{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(var(--sheet,200px) + 14px);background:var(--ink);color:#fff;border-radius:14px;padding:6px 6px 6px 16px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 140px);width:max-content}
 #toast button{background:#ffffff26;color:#fff;min-height:44px}
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:576px;height:calc(100% - var(--top) - 24px);max-height:none;border-radius:22px 22px 0 0;color:var(--ink);background:#f4f7f6}
@@ -86,8 +92,6 @@ dialog h3{font-size:16px;margin:20px 0 8px}
 .row span,.job span{flex:1}.row b,.job b{display:block}
 .row small,.job small{display:block;font-size:14px;color:var(--soft)}
 .job[aria-pressed=true] small{color:#d4e6e3}
-.dot{width:30px;height:30px;border-radius:50%;background:var(--todo);color:#fff;display:grid;place-items:center;font:750 13px system-ui;flex:none}
-.dot.done{background:var(--done)}.dot.skip{background:var(--skip)}
 .key{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px 12px;align-items:center}
 .leaflet-control-attribution{display:none}
 @media(orientation:landscape) and (max-height:520px){
@@ -106,8 +110,8 @@ dialog h3{font-size:16px;margin:20px 0 8px}
  <button id="grab" aria-label="Show or hide details"><i></i></button>
  <button id="head"><img id="thumb" alt="" hidden><span><strong id="st"></strong><em id="wh"></em><small id="ds"></small></span></button>
  <div id="more" hidden></div>
- <a id="drive" class="b" target="_blank" rel="noopener noreferrer"></a>
- <div id="acts"><button id="noteBtn"></button><button id="skip">Not done</button><button id="do"></button></div>
+ <div id="go"><a id="drive" class="b" target="_blank" rel="noopener noreferrer"></a><button id="noteBtn"></button></div>
+ <div id="acts"><div class="ans" id="one"></div><button id="do"></button></div>
 </section>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 <dialog id="list" aria-label="Stops"><div><header><h2>Stops</h2><button data-close>Close</button></header>
@@ -117,8 +121,8 @@ dialog h3{font-size:16px;margin:20px 0 8px}
  <p id="sync" role="status"></p>
  <button id="copy" style="width:100%;margin-top:8px;background:var(--go);color:#fff">Copy my results</button><textarea id="out" readonly hidden aria-label="Results"></textarea>
  <h3>Map key</h3>
- <div class="key"><span class="dot">1</span><span>Still to do, in driving order</span><span class="dot done">✓</span><span>Done</span><span class="dot skip">–</span><span>Not done</span></div>
- <h3>Good to know</h3><p>Pins mark the findings, not parking. Park legally nearby. Done means you finished your part; the finding stays open until someone reviews it. This page doesn’t record a ride track.</p>
+ <div class="key"><span class="dot">1</span><span>Still to do, in driving order</span><span class="dot fixed">✓</span><span>Fixed</span><span class="dot not">✕</span><span>Not fixed (at least one finding)</span><span class="dot unsure">?</span><span>Can’t tell</span></div>
+ <h3>Good to know</h3><p>Pins mark the findings, not parking. Park legally nearby. Your answers are saved here and in Copy my results. They don’t change the review viewer. This page doesn’t record a ride track.</p>
  <a class="b" id="ride" href="./">Open scooter rides</a></div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -129,10 +133,10 @@ const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(t
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}}}
 
 // ---- Marks. One entry per answer: key -> [value, time]. The newest entry wins when two devices meet.
-// m:ID = done | no | '' for a finding, r:ID = measurement, n:STOP = note.
+// a:ID = fixed | not | unsure | '' for a finding, r:ID = measurement, n:STOP = note.
 const MARKS=window.fieldData?.sample?'sp_drive_sample_v1':'sp_drive_marks_v1'
 let marks={}
-const good=(k,e)=>/^[mrn]:[\w-]{1,40}$/.test(k)&&Array.isArray(e)&&typeof e[0]==='string'&&e[0].length<=4000&&Number.isFinite(e[1])&&e[1]<Date.now()+864e5
+const good=(k,e)=>/^[arn]:[\w-]{1,40}$/.test(k)&&Array.isArray(e)&&typeof e[0]==='string'&&e[0].length<=4000&&Number.isFinite(e[1])&&e[1]<Date.now()+864e5
 function merge(from){
  let news=false
  if(from&&typeof from==='object')for(const [k,e] of Object.entries(from)){
@@ -144,19 +148,16 @@ try{merge(JSON.parse(store.get(MARKS)||'{}'))}catch{}
 const val=k=>marks[k]?.[0]||''
 let saved=true
 function keep(){saved=store.set(MARKS,JSON.stringify(marks));syncSoon()}
-function put(k,v){marks[k]=[v,Math.max(Date.now(),(marks[k]?.[1]||0)+1)];keepOld(k,v)}
-// The ride app's own photo and signal ticks stay in step on this device.
-function keepOld(k,v){
- const id=k.slice(2);if(k[0]!=='m'||window.fieldData?.sample)return
- const old=/^s\d/.test(id)?'sp_car_visit_v1_'+id.slice(1).replace('-','_'):'sp_photo_pm10_'+id
- store.set(old,v==='done'?'1':'0')
-}
+function put(k,v){marks[k]=[v,Math.max(Date.now(),(marks[k]?.[1]||0)+1)]}
+const ANSWERS={fixed:'Fixed',not:'Not fixed',unsure:'Can’t tell'}
+const answerOf=i=>ANSWERS[val('a:'+i.id)]||''
 
 let D,R,photos=[],AKEY=null,job='A3',cur={},me=null,watch=null,follow=false,open=false,map,labels,pins,mine
 const jobStops=j=>D.stops.filter(s=>s.route===j)
 const items=s=>s.spots.flatMap(x=>x.items)
-const state=s=>{const a=items(s).map(i=>val('m:'+i.id));return a.every(v=>v==='done')?'done':a.every(Boolean)?'skip':'todo'}
-const mark=s=>({done:'✓',skip:'–',todo:s.n})[state(s)]
+const left=s=>items(s).filter(i=>!answerOf(i)).length
+const state=s=>{const a=items(s).map(i=>val('a:'+i.id));return left(s)?'todo':a.includes('not')?'not':a.includes('unsure')?'unsure':'fixed'}
+const mark=s=>({fixed:'✓',not:'✕',unsure:'?',todo:s.n})[state(s)]
 const feet=(a,b)=>Math.hypot((b[1]-a[1])*Math.cos(a[0]*Math.PI/180)*364320,(b[0]-a[0])*364320)
 const far=f=>f<1000?Math.round(f/10)*10+' ft':(f/5280).toFixed(1)+' mi'
 const from=()=>me||D.park.p
@@ -169,7 +170,7 @@ function current(){
  return all.find(s=>s.key===cur[job])||all.find(s=>state(s)==='todo')||all[0]
 }
 function advance(s){
- const left=jobStops(job).filter(x=>state(x)==='todo'),next=left.find(x=>x.n>s.n)||left[0]
+ const todo=jobStops(job).filter(x=>x!==s&&state(x)==='todo'),next=todo.find(x=>x.n>s.n)||todo[0]
  if(next)cur[job]=next.key
 }
 function place(){store.set(MARKS+'_at',JSON.stringify({job,cur}))}
@@ -197,46 +198,63 @@ function drawMap(s){
 }
 function draw(){
  const all=jobStops(job),s=current(),st=state(s)
- const done=all.filter(x=>state(x)==='done').length,skip=all.filter(x=>state(x)==='skip').length,left=all.length-done-skip
- $('name').replaceChildren(JOBS[job],el('small',{textContent:left?left+' of '+all.length+' stops left'+(skip?' · '+skip+' not done':''):skip?'Finished · '+skip+' not done':'All '+all.length+' stops done'}))
- $('bar').firstChild.style.width=100*(done+skip)/all.length+'%'
+ const n=v=>all.reduce((t,x)=>t+items(x).filter(i=>val('a:'+i.id)===v).length,0),togo=all.filter(x=>state(x)==='todo').length
+ const tally=n('not')?n('not')+' not fixed':''
+ $('name').replaceChildren(JOBS[job],el('small',{textContent:(togo?togo+' of '+all.length+' stops left':'All stops answered')+(tally?' · '+tally:'')}))
+ $('bar').firstChild.style.width=100*(all.length-togo)/all.length+'%'
  const ph=photos[s.spots.find(x=>x.ph!=null)?.ph]
  $('thumb').hidden=!ph;if(ph)$('thumb').src=ph
  $('st').textContent=s.n+' · '+s.name
- $('wh').textContent=(st==='done'?'Done · ':st==='skip'?'Not done · ':'')+what(s)
+ $('wh').textContent=what(s)
  dist(s)
  $('drive').textContent='Drive to stop '+s.n
  $('drive').href='https://maps.apple.com/?daddr='+s.p.join(',')+'&dirflg=d'
- $('drive').hidden=open||st!=='todo'
- $('do').textContent=st==='todo'?'Done':'Put back on the list';$('do').classList.toggle('undo',st!=='todo')
- $('skip').hidden=st!=='todo'
+ $('go').hidden=open;$('drive').hidden=st!=='todo'
+ // One finding: answer it right here. Several: each gets its own answer in the details.
+ const a=items(s),single=a.length===1
+ $('one').hidden=!single;$('do').hidden=single
+ if(single)answers($('one'),val('a:'+a[0].id),v=>answer(s,v))
+ else $('do').textContent=open?(left(s)?left(s)+' left here · Next stop':'Next stop'):left(s)===a.length?'Check '+a.length+' findings':left(s)?'Finish '+left(s)+' of '+a.length+' findings':'Change answers'
  noteState(s)
  $('more').hidden=!open;if(open)details(s)
  $('grab').setAttribute('aria-expanded',open)
  drawMap(s)
 }
-function dist(s){const n=items(s).length;$('ds').textContent=n+(n>1?' checks':' check')+' · '+far(feet(from(),s.p))+(me?' away':' from '+D.park.name)}
+function dist(s){const n=items(s).length;const v=n===1&&answerOf(items(s)[0]);$('ds').textContent=(v?v:n+(n>1?' findings':' finding')+(n>1&&!left(s)?' answered':''))+' · '+far(feet(from(),s.p))+(me?' away':' from '+D.park.name)}
 function noteState(s){
- const a=items(s),has=!!val('n:'+s.key).trim()||a.some(reading)
- $('noteBtn').textContent=(a.some(measured)?'Measure':'Note')+(has?' ✓':'');$('noteBtn').classList.toggle('has',has)
+ const has=!!val('n:'+s.key).trim()
+ $('noteBtn').textContent=has?'Note ✓':'Note';$('noteBtn').classList.toggle('has',has)
 }
+function answers(box,now,pick){
+ box.replaceChildren(...Object.entries(ANSWERS).map(([v,t])=>{
+  const b=el('button',{textContent:t,onclick:()=>pick(v===now?'':v)});b.dataset.v=v;b.setAttribute('aria-pressed',v===now);return b}))
+ return box
+}
+const shown=new Set
 function details(s){
  const box=$('more'),top=box.dataset.key===s.key?box.scrollTop:0
  box.dataset.key=s.key;box.replaceChildren()
- const notes=new Set
+ const notes=new Set,many=items(s).length>1
+ if(many){
+  const a=items(s),v=val('a:'+a[0].id),same=a.every(i=>val('a:'+i.id)===v)?v:''
+  box.append(el('h3',{textContent:'Same answer for all '+a.length}),answers(el('div',{className:'ans'}),same,v=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}))
+ }
  for(const x of s.spots){
   const g=el('div',{className:'spot'},el('h3',{textContent:x.street+(x.side?' · '+x.side+' side':'')}))
   if(photos[x.ph])g.append(el('img',{src:photos[x.ph],alt:'Earlier footage near '+x.street}))
   if(x.note&&!notes.has(x.note)){notes.add(x.note);g.append(el('p',{textContent:x.note}))}
   let why=''
   for(const i of x.items){
-   const v=val('m:'+i.id),c=el('input',{type:'checkbox',checked:v==='done',id:'got'+i.id})
-   c.onchange=()=>{put('m:'+i.id,c.checked?'done':'');cur[job]=s.key;keep();draw()}
    const dl=el('dl')
    for(const [k,t] of [['Finding',i.found],['Recorded',i.seen],['Allowed',i.want]])if(t)dl.append(el('dt',{textContent:k}),el('dd',{textContent:t}))
-   const f=el('div',{className:'find'},el('label',{},c,el('span',{textContent:i.item+(/^\d+$/.test(i.id)?' · #'+i.id:'')+(v==='no'?' · not done':'')})),dl)
-   if(measured(i))f.append(measureBox(i))
+   const f=el('div',{className:'find'},el('h4',{textContent:i.item+(/^\d+$/.test(i.id)?' · #'+i.id:'')}),dl)
    if(i.why&&i.why!==why)f.append(el('p',{className:'why'},el('b',{textContent:'Why it’s still open: '}),i.why))
+   if(many)f.append(answers(el('div',{className:'ans'}),val('a:'+i.id),v=>{put('a:'+i.id,v);cur[job]=s.key;keep();draw()}))
+   if(measured(i)){
+    const m=el('details',{open:!!reading(i)||shown.has(i.id)},el('summary',{textContent:'Add a measurement (optional)'}),measureBox(i))
+    m.ontoggle=()=>{if(m.open)shown.add(i.id);else shown.delete(i.id)}
+    f.append(m)
+   }
    why=i.why||why;g.append(f)
   }
   box.append(g)
@@ -253,11 +271,11 @@ function measureBox(i){
  const box=el('input',{id:'meas'+i.id,inputMode:'decimal',autocomplete:'off',maxLength:12,value:val(k)})
  const same=el('button',{type:'button',textContent:'Same: '+was})
  const show=()=>same.setAttribute('aria-pressed',val(k)!==''&&+val(k)===+was)
- const set=v=>{put(k,v!==''&&Number.isFinite(+v)?v:'');keep();show();noteState(current())}
+ const set=v=>{put(k,v!==''&&Number.isFinite(+v)?v:'');keep();show()}
  box.oninput=()=>{const v=box.value.replace(',','.').replace(/[^\d.]/g,'').replace(/(\..*)\./g,'$1');if(v!==box.value)box.value=v;set(v)}
  same.onclick=()=>{box.value=was;set(was)}
  show()
- return el('div',{className:'meas'},el('label',{htmlFor:'meas'+i.id,textContent:'Your measurement, if you take one'}),el('div',{},box,el('span',{textContent:unit}),same))
+ return el('div',{className:'meas'},el('label',{htmlFor:'meas'+i.id,textContent:'Your measurement'}),el('div',{},box,el('span',{textContent:unit}),same))
 }
 let timer=0
 function toast(text,undo){
@@ -266,14 +284,11 @@ function toast(text,undo){
  timer=setTimeout(()=>$('toast').hidden=true,6000)
 }
 function answer(s,v){
- const was=items(s).map(i=>[i.id,val('m:'+i.id)])
- // "Not done" leaves findings you already ticked as done.
- for(const [id,old] of was)if(!(v==='no'&&old==='done'))put('m:'+id,v)
- if(v)advance(s);else cur[job]=s.key
+ const k='a:'+items(s)[0].id,old=val(k)
+ put(k,v);if(v)advance(s);else cur[job]=s.key
  open=false;keep();place();draw();center(current())
- if(v)toast('Stop '+s.n+(state(s)==='done'?' done':' not done')+(saved?'':' · not saved on this phone'),()=>{
-  for(const [id,old] of was)put('m:'+id,old)
-  job=s.route;cur[job]=s.key;keep();place();draw();center(s)
+ if(v)toast('Stop '+s.n+': '+ANSWERS[v].toLowerCase()+(saved?'':' · not saved on this phone'),()=>{
+  put(k,old);job=s.route;cur[job]=s.key;keep();place();draw();center(s)
  })
 }
 
@@ -329,13 +344,16 @@ addEventListener('online',()=>syncSoon(500))
 document.addEventListener('visibilitychange',()=>{if(AKEY)sync()})
 
 // ---- Controls
-$('do').onclick=()=>{const s=current();answer(s,state(s)==='todo'?'done':'')}
-$('skip').onclick=()=>answer(current(),'no')
+$('do').onclick=()=>{
+ const s=current()
+ if(!open)return reveal(true)
+ advance(s);open=false;place();draw();center(current())
+}
 const reveal=v=>{open=v;$('toast').hidden=true;draw()}
 $('head').onclick=()=>reveal(!open)
 $('noteBtn').onclick=()=>{
  reveal(true)
- const i=items(current()).find(measured),to=i?$('meas'+i.id):$('note')
+ const to=$('note')
  to.focus({preventScroll:true});to.scrollIntoView({block:'center'})
 }
 let y0=0,dragged=false
@@ -359,7 +377,7 @@ $('loc').onclick=()=>{
 }
 let filter='todo'
 function drawList(){
- $('chips').replaceChildren(...[['todo','To do'],['near','Nearby, all drives'],['done','Done'],['skip','Not done']].map(([k,t])=>{
+ $('chips').replaceChildren(...[['todo','To do'],['near','Nearby, all drives'],['not','Not fixed'],['unsure','Can’t tell'],['fixed','Fixed']].map(([k,t])=>{
   const b=el('button',{textContent:t,onclick:()=>{filter=k;drawList()}});b.setAttribute('aria-pressed',k===filter);return b}))
  const a=filter==='near'?D.stops.filter(s=>state(s)==='todo').sort((x,y)=>feet(from(),x.p)-feet(from(),y.p)):jobStops(job).filter(s=>state(s)===filter)
  $('rows').replaceChildren(...a.map(s=>el('button',{className:'row',onclick:()=>{$('list').close();open=false;select(s)}},
@@ -373,7 +391,7 @@ $('menuBtn').onclick=()=>{
  $('out').hidden=true;$('copy').textContent='Copy my results'
  $('jobs').replaceChildren(...Object.keys(JOBS).map(j=>{
   const a=jobStops(j),n=a.filter(s=>state(s)==='todo').length,checks=a.reduce((t,s)=>t+items(s).length,0)
-  const b=el('button',{className:'job',onclick:()=>{job=j;open=false;place();draw();overview();$('menu').close()}},el('span',{},el('b',{textContent:JOBS[j]}),el('small',{textContent:n+' of '+a.length+' stops left · '+checks+' checks'+(D.miles?.[j]?' · about '+D.miles[j]+' mi loop':'')})))
+  const b=el('button',{className:'job',onclick:()=>{job=j;open=false;place();draw();overview();$('menu').close()}},el('span',{},el('b',{textContent:JOBS[j]}),el('small',{textContent:n+' of '+a.length+' stops left · '+checks+' findings'+(D.miles?.[j]?' · about '+D.miles[j]+' mi loop':'')})))
   b.setAttribute('aria-pressed',j===job);return b}))
  $('menu').showModal()
 }
@@ -385,8 +403,8 @@ $('copy').onclick=async()=>{
  const lines=[]
  for(const s of D.stops){
   const note=val('n:'+s.key).trim(),a=items(s)
-  if(!note&&!a.some(i=>val('m:'+i.id)||reading(i)))continue
-  lines.push(s.route+' stop '+s.n+' · '+s.name+'\n'+a.map(i=>'  '+(/^\d+$/.test(i.id)?'#'+i.id+' ':'')+i.item+': '+({done:'done',no:'not done'}[val('m:'+i.id)]||'to do')+(reading(i)?' · measured '+reading(i)+' (recorded '+i.seen+')':'')).join('\n')+(note?'\n  Note: '+note:''))
+  if(!note&&!a.some(i=>answerOf(i)||reading(i)))continue
+  lines.push(s.route+' stop '+s.n+' · '+s.name+'\n'+a.map(i=>'  '+(/^\d+$/.test(i.id)?'#'+i.id+' ':'')+i.item+': '+(answerOf(i)||'not answered')+(reading(i)?' · measured '+reading(i)+' (recorded '+i.seen+')':'')).join('\n')+(note?'\n  Note: '+note:''))
  }
  const text=lines.join('\n\n')||'Nothing marked yet.'
  $('out').value=text;$('out').hidden=false
@@ -410,10 +428,6 @@ async function load(){
  pack('drive-photos.enc').then(p=>{photos=p;if(!typing())draw()}).catch(()=>{})
 }
 load().then(()=>{
- for(const s of D.stops)for(const i of items(s)){
-  const id=i.id,old=/^s\d/.test(id)?'sp_car_visit_v1_'+id.slice(1).replace('-','_'):'sp_photo_pm10_'+id
-  if(!D.sample&&!marks['m:'+id]&&store.get(old)==='1')marks['m:'+id]=['done',1]
- }
  try{const a=JSON.parse(store.get(MARKS+'_at')||'{}');if(JOBS[a.job])job=a.job;cur=a.cur||{}}catch{}
  const ask=new URLSearchParams(location.search).get('list');if(JOBS[ask])job=ask
  map=L.map('map',{zoomControl:false,preferCanvas:true,maxZoom:20,minZoom:12})
