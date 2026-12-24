@@ -102,7 +102,7 @@ dialog h3{font-size:16px;margin:20px 0 8px}
 .embed,.embed body{background:#fff}.embed #map,.embed #top,.embed #loc{visibility:hidden}.embed #grab,.embed #head,.embed #go,.embed #toast,.embed .two{display:none}#sheetTop{display:none}
 .embed #sheet{inset:0;max-width:none;max-height:none;height:100%;border-radius:0;box-shadow:none;padding:20px 20px 16px;box-sizing:border-box}
 .embed #sheetTop{display:block;flex:none;padding-right:56px}#sheetTop small{letter-spacing:2px;font-weight:800;font-size:11px;color:#49636b}#sheetTop h2{margin:2px 0 0;font-size:22px;line-height:1.2}#sheetTop p{margin:4px 0 0;font-size:15px;color:#49636b}
-.embed #more{flex:1;min-height:0}.embed .spot{border-top:0;background:#f0f6f4;border-radius:14px;padding:12px;margin-top:10px}.embed .find{border-color:#d7e2df}.embed .spot .ans button:not([aria-pressed=true]){background:#fff}.embed .meas{background:#fff}.embed #more>h3{font-size:15px}.embed textarea{border:1px solid #c3d5d2;border-radius:12px}
+.embed #more{flex:1;min-height:0}.embed .spot{border-top:0;background:#f0f6f4;border-radius:14px;padding:12px;margin-top:10px}.embed .find{border-color:#d7e2df}.embed .spot .ans button:not([aria-pressed=true]){background:#fff}.embed .meas{background:#fff}.embed #more>h3{font-size:15px}.call{background:#e6eeeb;border-radius:12px;padding:8px 12px!important;margin-top:10px!important;font-size:15px}.embed .call{background:#fff}.embed textarea{border:1px solid #c3d5d2;border-radius:12px}
 button.photo{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f8c;border:2px solid #5b3f8c;border-radius:12px;font:inherit;font-weight:700}button.photo[aria-pressed=true],.dot.photo,.pin.photo b{background:#5b3f8c;color:#fff}
 </style>
 </head>
@@ -185,7 +185,11 @@ const wants=i=>i.need==='measure'&&measured(i)
 const poles=s=>s.spots.filter(x=>x.pole).length
 const what=s=>{const a=items(s),n=needs(s),p=poles(s);if(p)return 'Test '+p+' signal pole'+(p>1?'s':'')+(p<s.spots.length?' + '+(s.spots.length-p)+' more to check':'');if(a.every(pics))return n+' '+[...new Set(s.spots.map(x=>[x.street,x.side&&x.side+' side'].filter(Boolean).join(', ')))].join(' + ');return (n?n+' · ':'')+a[0].item+(a.length>1?' + '+(a.length-1)+' more here':'')+(a.length===1&&wants(a[0])?' · recorded '+a[0].seen:'')}
 
+// A place opened from "Show all points" on the ride map. It isn't part of a drive.
+let extra=null
+const here=s=>{if(s!==extra)cur[job]=s.key}
 function current(){
+ if(extra)return extra
  const all=jobStops(job)
  return all.find(s=>s.key===cur[job])||all.find(s=>state(s)==='todo')||all[0]
 }
@@ -272,7 +276,7 @@ function openPoint(s,i){
 }
 function draw(){
  const all=jobStops(job),s=current(),st=state(s)
- if(embed){open=true;$('stopNo').textContent='STOP '+s.n+' OF '+all.length;$('stopName').textContent=s.name;$('stopWhat').textContent=what(s)}
+ if(embed){open=true;$('stopNo').textContent=extra?'ALL POINTS':'STOP '+s.n+' OF '+all.length;$('stopName').textContent=s.name;$('stopWhat').textContent=extra?items(s).length+(items(s).length>1?' findings here':' finding here'):what(s)}
  if(!open||point?.key!==s.key||!s.spots[point.i])point=null
  const n=v=>all.reduce((t,x)=>t+items(x).filter(i=>val('a:'+i.id)===v).length,0),togo=all.filter(x=>state(x)==='todo').length
  const tally=n('not')?n('not')+' not fixed':''
@@ -311,7 +315,7 @@ function answers(box,now,pick){
 const shown=new Set
 // One tap records that a place was photographed. The findings there can also be answered on the spot.
 function photoGroup(s,list){
- const k='f'+list[0].id,taken=list.every(i=>val('p:'+i.id)),set=(key,a,v)=>{for(const i of a)put(key+i.id,v);cur[job]=s.key;keep();draw()}
+ const k='f'+list[0].id,taken=list.every(i=>val('p:'+i.id)),set=(key,a,v)=>{for(const i of a)put(key+i.id,v);here(s);keep();draw()}
  const all=el('button',{className:'photo',textContent:taken?'Photo taken ✓':'Photo taken',onclick:()=>set('p:',list,taken?'':'1')})
  all.setAttribute('aria-pressed',taken)
  const each=el('details',{open:list.length<4||shown.has(k)},el('summary',{textContent:'Or answer here · '+list.length+(list.length>1?' findings':' finding')}))
@@ -322,10 +326,10 @@ function photoGroup(s,list){
 // One tap answers every finding in a group. Open it to answer them one by one.
 function group(s,title,list){
  const v=val('a:'+list[0].id),same=list.every(i=>val('a:'+i.id)===v)?v:'',done=list.filter(answerOf).length,k='g'+list[0].id
- const set=(a,v)=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}
+ const set=(a,v)=>{for(const i of a)put('a:'+i.id,v);here(s);keep();draw()}
  const each=el('details',{open:shown.has(k)},el('summary',{textContent:'One by one · '+done+' of '+list.length+' answered'}))
  each.ontoggle=()=>{if(each.open)shown.add(k);else shown.delete(k)}
- for(const i of list)each.append(el('div',{className:'find'},el('h4',{textContent:i.item+' · #'+i.id}),...(measured(i)?[el('p',{textContent:'Recorded '+i.seen+' · allowed '+i.want.toLowerCase()}),measureBox(i)]:[]),answers(el('div',{className:'ans'}),val('a:'+i.id),v=>set([i],v))))
+ for(const i of list)each.append(el('div',{className:'find'},el('h4',{textContent:i.item+' · #'+i.id}),...(measured(i)?[el('p',{textContent:'Recorded '+i.seen+' · allowed '+i.want.toLowerCase()}),measureBox(i)]:[]),...(i.call?[el('p',{textContent:(i.early?'Earlier footage review: ':'Footage review: ')+i.call})]:[]),answers(el('div',{className:'ans'}),val('a:'+i.id),v=>set([i],v))))
  return el('div',{className:'find'},el('h4',{textContent:title+' · all '+list.length}),el('p',{textContent:[...new Set(list.map(i=>i.check).filter(Boolean))].join(' ')}),answers(el('div',{className:'ans'}),same,v=>set(list,v)),each)
 }
 function details(s){
@@ -336,7 +340,7 @@ function details(s){
  const notes=new Set,many=items(s).length>1||embed
  if(found.length>1&&!list.some(x=>x.pole)&&!found.some(pics)){
   const a=found,v=val('a:'+a[0].id),same=a.every(i=>val('a:'+i.id)===v)?v:''
-  box.append(el('h3',{textContent:'Same answer for all '+a.length}),answers(el('div',{className:'ans'}),same,v=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}))
+  box.append(el('h3',{textContent:'Same answer for all '+a.length}),answers(el('div',{className:'ans'}),same,v=>{for(const i of a)put('a:'+i.id,v);here(s);keep();draw()}))
  }
  for(const x of list){
   const g=el('div',{className:'spot'},el('h3',{textContent:spotName(x)}))
@@ -353,7 +357,8 @@ function details(s){
    for(const [k,t] of [['Finding',i.found],['Recorded',i.seen],['Allowed',i.want],['On site',i.check],['Fixed if',i.fix]])if(t)dl.append(el('dt',{textContent:k}),el('dd',{textContent:t}))
    const f=el('div',{className:'find'},el('h4',{textContent:(NEEDS[i.need]?NEEDS[i.need]+' · ':'')+i.item+(/^\d+$/.test(i.id)?' · #'+i.id:'')}),dl)
    if(i.why&&i.why!==why)f.append(el('p',{className:'why'},el('b',{textContent:'Why it’s still open: '}),i.why))
-   if(many)f.append(answers(el('div',{className:'ans'}),val('a:'+i.id),v=>{put('a:'+i.id,v);cur[job]=s.key;keep();draw()}))
+   if(i.call)f.append(el('p',{className:'call'},el('b',{textContent:i.early?'Earlier footage review: ':'Footage review: '}),i.call))
+   if(many)f.append(answers(el('div',{className:'ans'}),val('a:'+i.id),v=>{put('a:'+i.id,v);here(s);keep();draw()}))
    if(wants(i))f.append(measureBox(i))
    else if(measured(i)){
     const m=el('details',{open:!!reading(i)||shown.has(i.id)},el('summary',{textContent:'Add a measurement (optional)'}),measureBox(i))
@@ -393,7 +398,7 @@ function answer(s,v){
  put(k,v);if(v)advance(s);else cur[job]=s.key
  open=false;keep();place();draw();center(current())
  if(v)toast('Stop '+s.n+': '+ANSWERS[v].toLowerCase()+(wants(items(s)[0])&&!reading(items(s)[0])?' · no reading':'')+(saved?'':' · not saved on this phone'),()=>{
-  put(k,old);job=s.route;cur[job]=s.key;keep();place();draw();center(s)
+  put(k,old);job=s.route;here(s);keep();place();draw();center(s)
  })
 }
 
@@ -526,11 +531,12 @@ function exportAnswers(){
  const rows=new Map,add=(i,key)=>{if(!rows.has(i.id))rows.set(i.id,{i,keys:[]});rows.get(i.id).keys.push(key)}
  for(const s of D.stops)for(const i of items(s))add(i,s.key)
  for(const p of D.past||[])add(p,p.key)
+ for(const k in marks){const m=/^([arnp]):(?:P-)?(\d+)$/.exec(k);if(m&&marks[k][0]&&(k[0]==='n')===k.includes('P-')){if(!rows.has(m[2]))rows.set(m[2],{i:{id:m[2],item:null,seen:null},keys:[]});if(k[0]==='n')rows.get(m[2]).keys.push('P-'+m[2])}}
  const out=[]
  for(const [id,{i,keys}] of rows){
   const a=marks['a:'+id],m=marks['r:'+id],pic=marks['p:'+id],read=m?.[0]
-  if(!a&&!read&&!pic||!/^\d+$/.test(id))continue
-  out.push({finding:+id,status:{fixed:'fixed',not:'not_fixed',unsure:'cant_tell'}[a?.[0]]||null,photo_taken:!!pic?.[0],reading:read?+read:null,unit:read?measured(i)?.unit||null:null,original:i.seen,stop_note:keys.map(k=>val('n:'+k).trim()).filter(Boolean).join(' / '),answered_at:new Date(Math.max(a?.[1]||0,m?.[1]||0,pic?.[1]||0)).toISOString(),item:i.item})
+  const said=keys.some(k=>k.startsWith('P-')&&val('n:'+k).trim());if(!a&&!read&&!pic&&!said||!/^\d+$/.test(id))continue
+  out.push({finding:+id,status:{fixed:'fixed',not:'not_fixed',unsure:'cant_tell'}[a?.[0]]||null,photo_taken:!!pic?.[0],reading:read?+read:null,unit:read?measured(i)?.unit||null:null,original:i.seen,stop_note:keys.map(k=>val('n:'+k).trim()).filter(Boolean).join(' / '),answered_at:new Date(Math.max(a?.[1]||0,m?.[1]||0,pic?.[1]||0,...keys.map(k=>marks['n:'+k]?.[1]||0))).toISOString(),item:i.item})
  }
  return {format:'santa-paula-field-answers',version:1,answers:out.sort((a,b)=>a.finding-b.finding)}
 }
@@ -587,10 +593,16 @@ load().then(()=>{
  if(embed){
   window.showStop=(route,key)=>{
    const s=D.stops.find(s=>s.key===key);if(!s)return false
-   reread();document.activeElement?.blur();shown.clear();point=null;job=route;cur[job]=key;$('more').dataset.key='';place();draw();return true
+   reread();document.activeElement?.blur();shown.clear();point=null;extra=null;job=route;cur[job]=key;$('more').dataset.key='';place();draw();return true
+  }
+  // Findings that are also on a drive keep that drive's instructions.
+  window.showPlace=s=>{
+   const known=new Map(D.stops.flatMap(items).map(i=>[i.id,i]))
+   for(const x of s.spots)x.items=x.items.map(i=>known.has(i.id)?{...known.get(i.id),call:i.call,early:i.early}:i)
+   reread();document.activeElement?.blur();shown.clear();point=null;extra=s;$('more').dataset.key='';draw();return true
   }
   window.sendAnswers=()=>syncSoon(300)
-  const w=parent.answersWant;if(w)showStop(w.route,w.key)
+  const w=parent.answersWant;if(w)w.place?showPlace(w.place):showStop(w.route,w.key)
  }
 if(AKEY)sync()
 }).catch(e=>{
