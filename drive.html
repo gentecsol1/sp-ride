@@ -125,7 +125,7 @@ button.photo{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f
  <h3>Map key</h3>
  <div class="key"><span class="dot">1</span><span>Still to do, in driving order</span><span class="dot fixed">✓</span><span>Fixed</span><span class="dot not">✕</span><span>Not fixed (at least one finding)</span><span class="dot unsure">?</span><span>Can’t tell</span><span class="dot photo">●</span><span>Photo taken, waiting for review</span></div>
  <h3>Good to know</h3><p>Zoom in and tap any dot to open just that pole or place. Pins mark the findings, not parking. Park legally nearby. Your answers are saved here and in Copy my results. They don’t change the review viewer by themselves. This page doesn’t record a ride track.</p>
- <a class="b" id="ride" href="./">Open scooter rides</a></div></dialog>
+ <a class="b" id="ride" href="./">Open the route map</a></div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
@@ -426,12 +426,13 @@ async function sync(){
     const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12)
     let b='';for(let i=0;i<all.length;i+=0x8000)b+=String.fromCharCode(...all.subarray(i,i+0x8000))
     const w=await fetch(API+'/'+device+'.bin',{method:'PUT',headers:{...auth,Accept:'application/vnd.github+json'},body:JSON.stringify({message:'update',content:btoa(b),...(mineSha?{sha:mineSha}:{})})})
-    if(!w.ok)throw Error(w.status===401||w.status===403?'token':'write')
+    if(!w.ok)throw Error(w.status===401||w.status===403?'token':w.status===404?'access':w.status===409?'busy':'write')
     seen[device+'.bin']=(await w.json()).content?.sha;sent=text;store.set('sp_drive_sent',text)
    }
    say('Synced '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))
   }
- }catch(e){say(e.message==='token'?'Sync token rejected. Replace it in the ride app’s Ride tools. Your marks are saved here.':'Couldn’t sync. Your marks are saved here and will be sent later.');syncSoon(60000)}
+ }catch(e){if(e.message==='busy'){say('Another upload is finishing. Trying again…');busy=false;return syncSoon(1500+Math.random()*1500)}
+  say(e.message==='access'?'The sync token can’t reach the shared folder. Replace it in the ride app’s Ride tools. Your marks are saved here.':e.message==='token'?'Sync token rejected. Replace it in the ride app’s Ride tools. Your marks are saved here.':'Couldn’t sync. Your marks are saved here and will be sent later.');syncSoon(60000)}
  busy=false;if(again){again=false;syncSoon(2000)}
 }
 const typing=()=>/^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName)
@@ -549,6 +550,7 @@ load().then(()=>{
  try{const a=JSON.parse(store.get(MARKS+'_at')||'{}');if(JOBS[a.job])job=a.job;cur=a.cur||{};spots=a.spots||{}}catch{}
  settle()
  const ask=new URLSearchParams(location.search).get('list');if(JOBS[ask])job=ask
+ const want=D.stops.find(s=>s.key===new URLSearchParams(location.search).get('stop'));if(want){job=want.route;cur[job]=want.key;history.replaceState(null,'','drive.html'+location.hash)}
  map=L.map('map',{zoomControl:false,preferCanvas:true,maxZoom:20,minZoom:12})
  L.polyline(R.lines,{color:'#d2cdc1',weight:9,interactive:false}).addTo(map)
  L.polyline(R.lines,{color:'#fff',weight:6,interactive:false}).addTo(map)
@@ -568,7 +570,7 @@ load().then(()=>{
    labels.addLayer(L.marker([y,x],{interactive:false,keyboard:false,icon:L.divIcon({className:'lbl',html:t,iconSize:[0,0]})}))
   }
  })
- map.setView(D.park.p,15);$('load').remove();draw();overview();if(AKEY)sync()
+ map.setView(D.park.p,15);$('load').remove();draw();overview();if(want){place();center(want)}if(AKEY)sync()
 }).catch(e=>{
  $('load').replaceChildren(el('span',{textContent:e.message==='key'?'Open your private ride link on this phone once, then come back here.':'Couldn’t load the stops. Check your signal and try again.'}),el('a',{className:'b',href:e.message==='key'?'./':location.href,textContent:e.message==='key'?'Open the ride app':'Try again'}))
 })

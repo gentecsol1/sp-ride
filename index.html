@@ -107,9 +107,10 @@ button,select{touch-action:manipulation;cursor:pointer}
 @media(max-width:380px){#top select{width:127px;font-size:15px}#sum b{font-size:15px}}
 #dir.card{background:#103f43}#dir .s{color:#c5ffe2;font-size:15px;font-weight:650}
 #dir .i{line-height:1.2}#go.stop{background:#a32729}
-#top.named{display:grid;grid-template-columns:124px minmax(0,1fr);gap:7px 10px}
-#top.named select{grid-area:2/1;width:100%;font-size:15px;min-height:40px;padding:8px}
-#top.named>div{grid-area:2/2}
+#top.named{display:block}
+#near.drive{flex-wrap:wrap}#driveRow{display:flex;gap:8px;width:100%}#driveRow[hidden]{display:none}#driveRow button{min-height:48px;border-radius:14px;border:0;background:#e6eeeb;color:#103f43;font:700 16px system-ui}#driveRow #markStop{flex:1}#driveRow button:not(#markStop){width:56px;font-size:22px}
+#top.named select{width:100%;font-size:17px;font-weight:750;min-height:44px;padding:8px 12px;text-overflow:ellipsis}
+#top.named>div{margin-top:7px;padding-left:2px}#top.named #sum{display:inline}#top.named #key{display:inline;margin-left:8px}
 #routeArea{grid-column:1/-1;font-size:17px;line-height:1.2;font-weight:750;overflow-wrap:anywhere}
 #top.named #sum b{font-size:15px}
 #top.named #key{font-size:11px;margin-top:2px}
@@ -156,9 +157,9 @@ button,select{touch-action:manipulation;cursor:pointer}
 <button id="sound" class="btn" aria-pressed="true">Sound on</button>
 <button id="cmp" class="btn" aria-label="North up or heading up"><svg viewBox="0 0 40 40"><path d="M20 4l7 16H13z" fill="#e5332a"/><path d="M20 36l-7-16h14z" fill="#8e8e93"/></svg></button>
 <button id="bm" class="btn">Sat</button><button id="ctr" class="btn">◎ Locate</button><button id="menu" disabled class="btn" aria-label="Menu"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg></button>
-<div id="near" class="card"><svg viewBox="0 0 40 40" id="narr"><path d="M20 3l11 30-11-7-11 7z" fill="#d7261e"/></svg><div id="ntx" style="flex:1">Waiting for GPS…</div><button id="go" disabled>Go</button></div>
+<div id="near" class="card"><svg viewBox="0 0 40 40" id="narr"><path d="M20 3l11 30-11-7-11 7z" fill="#d7261e"/></svg><div id="ntx" style="flex:1">Waiting for GPS…</div><button id="go" disabled>Go</button><div id="driveRow" hidden><button id="prevStop" aria-label="Previous stop">‹</button><button id="markStop">Mark answers</button><button id="nextStop" aria-label="Next stop">›</button></div></div>
 <button id="checkPill" hidden aria-label="Ride mode and field stops"></button>
-<dialog id="hillPlan"><header><b>H1 · Hills by car</b><button id="hillClose">Exit drive</button></header>
+<dialog id="hillPlan"><header><b>Hills (car, optional)</b><button id="hillClose">Exit drive</button></header>
 <strong>Optional · 9 stops · 13 findings</strong>
 <p>Scooter tracking pauses while this list is open. Use Apple Maps for each leg. Pins mark evidence locations. Loma Vista is public access only. Skip any private approach. Park legally and walk only where accessible. Skip steep or private approaches.</p>
 <small>Take a wide view, then a low side view. Visited stays on this device and does not resolve a finding.</small>
@@ -227,13 +228,13 @@ const stDone=si=>D.st[si].pts.every((_,pi)=>ptDone(si,pi));
 const gRoute=LL.layerGroup().addTo(map),gDone=LL.layerGroup().addTo(map),gRed=LL.layerGroup().addTo(map),gPts=LL.layerGroup().addTo(map),gMe=LL.layerGroup().addTo(map);
 const inView=si=>cur<0||D.st[si].loop===cur;
 function areaHeading(){
-  const r=library?.[imported?.id]
-  $('routeArea').hidden=!r
+  const r=imported?.drive?{title:imported.drive.name}:library?.[imported?.id]
+  $('routeArea').hidden=true
   $('routeArea').textContent=r?.title||''
   $('top').classList.toggle('named',!!r)
 }
 function drawAll(){areaHeading();gRoute.clearLayers();gDone.clearLayers();gRed.clearLayers();gPts.clearLayers();
-  if(imported){$('loop').value=imported.id||'gpx';return drawTrack()}
+  if(imported){$('loop').value=menuValue();return drawTrack()}
   $('key').innerHTML='<span class="k" style="background:#ff675f"></span>To film <span class="k" style="background:#f6bd47"></span>GPS pass <span class="k" style="background:#30d158"></span>Reviewed';
   D.loops.forEach((l,k)=>{if(cur>=0&&k!==cur)return;
     LL.polyline(l.line,{color:'#444',weight:3,opacity:.55,dashArray:'6 7',renderer:ren}).addTo(gRoute);
@@ -264,7 +265,7 @@ function cover(q,acc){if(imported||!recOn||acc>25)return;let ch=false;
 let recOn=true;try{recOn=localStorage.getItem('sp_rec')!=='0'}catch(e){}
 $('rec').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('rec').click()}};
 let SID=new Date().toISOString().replace(/[:.]/g,'-'),buf=[],chunk=0,nPts=0,lastQ=null,lastRec=0;var syncMsg='';
-function showRec(){$('rec').hidden=false;if($('hillPlan').open||$('signalCar').open){$('rec').textContent='Drive · tracking paused';return}if(guide?.preview){$('rec').textContent='Preview · not recording';return}$('rec').textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');$('rec').classList.toggle('paused',!recOn)}
+function showRec(){$('rec').hidden=false;if($('hillPlan').open||$('signalCar').open||imported?.drive){$('rec').textContent='Drive · tracking paused';return}if(guide?.preview){$('rec').textContent='Preview · not recording';return}$('rec').textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');$('rec').classList.toggle('paused',!recOn)}
 $('rec').onclick=()=>{if(guide?.preview)return;if(imported?.coverage)imported.coverage.previous=null;recOn=!recOn;try{localStorage.setItem('sp_rec',recOn?'1':'0')}catch(e){};flush(true);showRec()};
 function flush(force){if(!buf.length||(!force&&buf.length<60))return;const pts=buf.slice();
   try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({rideSchema:3,loop:imported?(imported.id||'GPX'):cur>=0?D.loops[cur].id:'all',pts}));buf.splice(0,pts.length);chunk++}catch(e){syncMsg='Storage full';showRec()}}
@@ -272,13 +273,17 @@ setInterval(()=>flush(false),15000);
 let AKEY=null,syncing=false;const GHAPI='https://api.github.com/repos/gentecsol1/sp-ride/contents/tracks/';
 const ghTok=()=>{try{return localStorage.getItem('sp_gh')||''}catch(e){return ''}};
 function b64(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode(...u8.subarray(i,i+0x8000));return btoa(s)}
-async function syncNow(){const tok=ghTok();if(!tok||!AKEY||syncing||!navigator.onLine)return;syncing=true;
+// One tab at a time, so two open tabs don't upload the same ride twice.
+const syncNow=()=>navigator.locks?navigator.locks.request('sp_sync',{ifAvailable:true},l=>l&&syncRides()):syncRides()
+async function syncRides(){const tok=ghTok();if(!tok||!AKEY||syncing||!navigator.onLine)return;syncing=true;
   let done={};try{done=JSON.parse(localStorage.getItem('sp_synced')||'{}')}catch(e){}let err='';
   try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_')&&!done[k])ks.push(k)}
     for(const k of ks){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},AKEY,new TextEncoder().encode(localStorage.getItem(k))));
       const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);const name=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('')+'.bin';
-      const r=await fetch(GHAPI+name,{method:'PUT',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},body:JSON.stringify({message:'update',content:b64(all)})});
-      if(r.ok)done[k]=1;else{err=r.status===401||r.status===403?'token rejected':'upload failed';break}}}catch(e){err='offline'}
+      const body=JSON.stringify({message:'update',content:b64(all)});let r
+      // 409 means another upload landed at the same moment. It clears by itself.
+      for(let n=0;n<4;n++){r=await fetch(GHAPI+name,{method:'PUT',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},body});if(r.status!==409&&r.status<500)break;await new Promise(done=>setTimeout(done,600*(n+1)+Math.random()*600))}
+      if(r.ok)done[k]=1;else{err=r.status===401||r.status===403?'token rejected · see Menu':r.status===404?'token lacks access · see Menu':r.status===409?'busy · will retry':'GitHub error '+r.status+' · will retry';break}}}catch(e){err='no connection · will retry'}
   try{localStorage.setItem('sp_synced',JSON.stringify(done))}catch(e){}syncing=false;syncMsg=err?'☁ '+err:'☁ synced';showRec()}
 setInterval(()=>{flush(true);syncNow()},120000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){flush(true);syncNow()}});
@@ -1047,7 +1052,7 @@ carDialog.onclose=()=>{lastQ=null;if(imported?.coverage)imported.coverage.previo
 function openSignalCar(n){
  if(nav)$('go').click()
  stopGuide();flush(true)
- $('loop').value=imported?.id||(imported?'gpx':String(cur))
+ $('loop').value=menuValue()
  const box=$('carBody'),groups=carPlan[n-1],controls=[]
  box.replaceChildren()
  function node(parent,tag,text){const x=document.createElement(tag);if(text)x.textContent=text;parent.append(x);return x}
@@ -1099,7 +1104,7 @@ for(const s of stops){
 function openHills(){
  if(nav){$('go').click()}
  stopGuide();flush(true)
- $('loop').value=imported?.id||(imported?'gpx':String(cur))
+ $('loop').value=menuValue()
  const box=$('hillStops');box.replaceChildren()
  const legs=[["4962","Film the joint by the corner from the public path."],["4969","Include #4977 and #4974 along the same frontage. Show both pavement edges and joints. Public access only."],["6809","Include #6808. Film the broken surface and opening near the planter."],["4952","Show the pavement joint at the hedge from public space only."],["6566","Show the opening and both edges of the walkway."],["2502","Include #2504. Show the narrow section and slab edge near the driveway."],["2494","Check the shaded opening by the hedge."],["607","Film the joint beside the hedge from the sidewalk."],["581","Film the broken surface at the shaded corner."]]
  for(const [id,note] of legs){
@@ -1123,12 +1128,71 @@ $('hillClose').onclick=()=>hill.close()
 hill.onclose=()=>{lastQ=null;if(imported?.coverage)imported.coverage.previous=null;showRec()}
 
 
+// Display names only. Ride IDs stay the same for bookmarks, history and sync.
+const rideNames={'Audit A29':'Downtown (scooter)','Audit A26':'Teague Dr hills (scooter, optional)','Audit A28':'Older · 12th St to Green St','Audit A24':'Older · Ventura St to Stanford St','Audit A25':'Older · Main St to Railroad Ave','Audit A27':'Older · Ventura and Main combined','Audit A11':'Day 9 · Santa Barbara St to Main St'}
+const olderRides=new Set(['Audit A28','Audit A24','Audit A25','Audit A27','Audit A11'])
+function nameRides(rides){
+  for(const [id,name] of Object.entries(rideNames))if(rides[id])Object.assign(rides[id],{name,title:name,loop:name})
+}
+// Field-check drives. Stops come from drive.html's encrypted list, and a stop is done once all its findings are answered there.
+let drivePack=null
+const menuValue=()=>imported?.drive?'drive:'+imported.drive.id:imported?.id||(imported?'gpx':String(cur))
+const driveStops=d=>drivePack.stops.filter(s=>s.route===d.id)
+const today=()=>new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).replace(',','')
+async function loadDrives(){
+  try{
+    const r=await fetch('drive-stops.enc',{cache:'no-cache'});if(!r.ok)return
+    const b=new Uint8Array(await r.arrayBuffer())
+    drivePack=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},AKEY,b.slice(12))))
+  }catch{}
+}
+// Opens today's drive, unless another route was picked today.
+function startDrive(){
+  if(!drivePack)return null
+  try{const p=JSON.parse(localStorage.getItem('sp_day_pick')||'{}');if(p.day===today())return drivePack.drives.find(d=>'drive:'+d.id===p.id)||null}catch{}
+  return drivePack.drives.find(d=>d.name.startsWith(today()+' '))||null
+}
+function rememberDay(id){try{localStorage.setItem('sp_day_pick',JSON.stringify({day:today(),id}))}catch{}}
+function driveState(){
+  let marks={};try{marks=JSON.parse(localStorage.getItem('sp_drive_marks_v1')||'{}')}catch{}
+  for(const s of imported.stops){const v=s.ids.map(i=>marks['a:'+i]?.[0]||marks['p:'+i]?.[0]);s.done=v.every(Boolean);s.color=!s.done?'#d7261e':v.includes('not')?'#172d38':'#0b7a45'}
+}
+function openDrive(d){
+  stopGuide();if(nav)$('go').click()
+  flush(true)
+  const stops=driveStops(d).map(s=>{
+    const items=s.spots.flatMap(x=>x.items),poles=s.spots.filter(x=>x.pole).length,rest=items.length-s.spots.filter(x=>x.pole).flatMap(x=>x.items).length
+    const what=[poles&&'Test '+poles+' signal pole'+(poles>1?'s':''),rest&&(poles?rest+' more to check':items[0].item+(rest>1?' + '+(rest-1)+' more':''))].filter(Boolean).join(' + ')
+    return {p:s.p,name:s.name,desc:what,key:s.key,ids:items.map(i=>i.id)}
+  })
+  imported={lines:[d.line],points:[{p:drivePack.park.p,name:'Bank park',desc:''},...stops],stops,i:0,id:null,drive:d}
+  driveState()
+  // Carry on from the last stop shown. If it's answered now, take the next one that isn't.
+  let last=-1;try{last=stops.findIndex(s=>s.key===localStorage.getItem('sp_drive_stop_'+d.id))}catch{}
+  imported.i=last<0||stops[last].done?nextOpen(last):last
+  $('pn').hidden=true;drawAll();fit();showRec()
+}
+function nextOpen(i){
+  const a=imported.stops,n=a.findIndex((s,k)=>k>i&&!s.done)
+  return Math.max(0,n<0?a.findIndex(s=>!s.done):n)
+}
+function driveBack(){
+  if(!imported?.drive||document.hidden)return
+  const was=imported.stops[imported.i].done;driveState()
+  if(!was&&imported.stops[imported.i].done)imported.i=nextOpen(imported.i)
+  drawTrack()
+}
+addEventListener('pageshow',driveBack);document.addEventListener('visibilitychange',driveBack)
+function driveStep(d){const n=imported.stops.length;imported.i=(imported.i+d+n)%n;drawTrack()}
+$('prevStop').onclick=()=>driveStep(-1)
+$('nextStop').onclick=()=>driveStep(1)
+$('markStop').onclick=()=>{location.href='drive.html?list='+encodeURIComponent(imported.drive.id)+'&stop='+encodeURIComponent(imported.stops[imported.i].key)}
 function fieldMenu(){
   const menus=$('loop')
   menus.innerHTML=''
   for(const name of (archiveMode?['Audit A','Remaining D','Segment S','Main T','Core T','Today','Core R','Core P','Expanded','Previous R','Original map']:['Audit A'])){
     const group=document.createElement('optgroup')
-    group.label=name==='Audit A'?'Visual audit · Main & 7th':name==='Remaining D'?'Archive · previous D rides':name==='Segment S'?'Archive · before Days 6–7':name==='Main T'?'Archive · four longer rides':name==='Today'?'Archive · Route 1 alternate start':name==='Core T'?'Archive · earlier T routes':name==='Previous R'?'Previous combined rides · saved progress':name==='Core R'?'Archive · original combined rides':name==='Core P'?'Archive · individual rides':name
+    group.label=name==='Audit A'?'Scooter rides':name==='Remaining D'?'Archive · previous D rides':name==='Segment S'?'Archive · before Days 6–7':name==='Main T'?'Archive · four longer rides':name==='Today'?'Archive · Route 1 alternate start':name==='Core T'?'Archive · earlier T routes':name==='Previous R'?'Previous combined rides · saved progress':name==='Core R'?'Archive · original combined rides':name==='Core P'?'Archive · individual rides':name
     if(name==='Original map'){
       group.append(new Option('All areas','-1'))
       D.loops.forEach((p,i)=>group.append(new Option('Map '+p.id,String(i))))
@@ -1136,23 +1200,25 @@ function fieldMenu(){
       const rideIds=Object.keys(library).filter(id=>id.startsWith(name==='Expanded'?'Expanded ':name))
       if(name==='Audit A')rideIds.sort((a,b)=>{const rank=id=>activeRide(id)?revisedOrder.indexOf(id):10;return rank(a)-rank(b)})
       for(const id of rideIds){
-        if(!archiveMode&&!activeRide(id)&&id!=='Audit A11')continue
+        if(!archiveMode&&(olderRides.has(id)?id!==imported?.id:!activeRide(id)))continue
         if(name==='Previous R'){
           try{if(!Number(readProgress('stop',id))&&!JSON.parse(readProgress('pass',id)||'[]').length&&selectedRide()!==id)continue}
           catch{continue}
         }
-        group.append(new Option(name==='Core T'?'Earlier '+library[id].name:(id==='Audit A5'?'GPS covered · Day 8 · ':id==='Audit A2'?'GPS covered · ':id==='Audit A1'||id==='Audit A8'?'Previous · ':activeOrder.includes(id)?'Previous · ':'')+library[id].name+(isCurrent(id)?' · '+library[id].miles+' mi · '+library[id].points+' points':''),id))
+        group.append(new Option(name==='Core T'?'Earlier '+library[id].name:(id==='Audit A5'?'GPS covered · Day 8 · ':id==='Audit A2'?'GPS covered · ':id==='Audit A1'||id==='Audit A8'?'Previous · ':activeOrder.includes(id)?'Previous · ':'')+library[id].name,id))
       }
     }
     if(name!=='Previous R'||group.children.length)menus.append(group)
   }
-  if(!archiveMode&&fieldStops.length){
- menus.add(new Option('C1 · West photos + signals · Palm to Peck','signalCar1'))
- menus.add(new Option('C2 · East photos + signals · 8th to 12th & Main','signalCar2'))
-}
-  menus.add(new Option('H1 · Hills by car · optional','hills9'))
+  if(!archiveMode){
+    const drives=document.createElement('optgroup')
+    drives.label='Field checks by car'
+    for(const d of drivePack?.drives||[])drives.append(new Option(d.name,'drive:'+d.id))
+    drives.append(new Option('Hills (car, optional)','hills9'))
+    menus.prepend(drives)
+  }else menus.add(new Option('Hills (car, optional)','hills9'))
   menus.add(new Option('Open GPX…','gpx'))
-  menus.value=imported?.id||(imported?'gpx':String(cur))
+  menus.value=menuValue()
 }
 const auditEdits={"Audit A1":{"drop":[3,4,37,38,39,46,48,67,83,97,107,120,124,125,126,129,138,139,148,175,185,186,189,190],"cuts":[[235,246]]},"Audit A2":{"drop":[17,36,47,72,85,90,120,137,143,144,147],"cuts":[]},"Audit A3":{"drop":[0,23,27,28,44,53,56,57,59,63,65,68,69,70,73,75,83,89,113,118,126],"cuts":[[226,236],[237,247],[406,412]]},"Audit A4":{"drop":[4,5,10,13,14,15,20,22,23,24,25,29,37,38,42,50,56,58,59,61,62,63,66,67,68,69,70,72,73,74,76,81,99,109,116],"cuts":[]},"Audit A5":{"drop":[0,2,20,29,36,39,47,55,71,85,87,96,125,150,157,162,165,170,193,206,209],"cuts":[]},"Audit A6":{"drop":[32,43,48,53,63,65,83,84,85,87,88,103,104,111,150,152,155,156,161,162,170,171,174,195,196,199,200],"cuts":[]},"Audit A7":{"drop":[12,13,14,16,17,20],"cuts":[[383,385]]}}
 const trimMaps=new Map()
@@ -1393,15 +1459,15 @@ async function loadField(){
     omitCaptured(revised,trimMaps);renameDay9(revised);labelRideDirections(revised)
     for(const k of [10,12,14,16,17,18,19,21,22,23])revised['Audit A'+k].name='Archived · '+revised['Audit A'+k].name
     for(const k of [29,28,27,24,25,26]){const ride=revised['Audit A'+k];ride.name+=' · '+ride.miles+' mi · Start near '+ride.parking}
-    for(const id of revisedOrder)revised[id].name+=' · Film only';for(const n of [28,27,24,25])revised["Audit A"+n].name="Backup · "+revised["Audit A"+n].name;Object.assign(routes,revised)
-    library=orderedLibrary(routes)
+    nameRides(revised);Object.assign(routes,revised)
+    library=orderedLibrary(routes);await loadDrives()
     archiveMode=false;fieldMenu()
     let id=defaultRide()
     try{const last=selectedRide();if(last!=='Audit A28'&&activeRide(last)&&library[last]&&localStorage.getItem("sp_pm10_seen"))id=last;localStorage.setItem("sp_pm10_seen","1")
 
       localStorage.setItem('sp_far_first_seen','1')}catch{}
     id=({combined:'Audit A27',A1:'Audit A24',A2:'Audit A25',A3:'Audit A29',A4:'Audit A25',A5:'Audit A26'})[variantQuery.get('ride')]||id
-    if(!imported&&!nav)openTrack(library[id].xml,id)
+    if(!imported&&!nav){const d=variantQuery.get('ride')?null:startDrive();if(d)openDrive(d);else openTrack(library[id].xml,id);fieldMenu()}
     $('loop').disabled=false;$('go').disabled=false
     if(variantQuery.get('drive')==='H1')openHills()
   }catch{
@@ -1440,11 +1506,11 @@ function closestStop(){
   imported.i=a.reduce((n,s,j)=>ft(me,s.p)<ft(me,a[n].p)?j:n,0)
 }
 function stopLabel(s){
-  const m=/^[PRTSDA]\d+-\d+\s+([A-Z])\s+(\w+)\s+#(\d+)/.exec(s.name||''),parts=(s.desc||'').split(' / ')
+  const m=/^[PRTSDA]\d+(?:\+[A-Z]\d+)*-\d+\s+([A-Z])\s+(\w+)\s+#(\d+)/.exec(s.name||''),parts=(s.desc||'').split(' / ')
   const ab=t=>String(t||'').replace(/\bStreet\b/,'St').replace(/\bAvenue\b/,'Ave').replace(/\bBoulevard\b/,'Blvd').replace(/\bDrive\b/,'Dr').replace(/\bRoad\b/,'Rd').replace(/\bLane\b/,'Ln').replace(/\bCourt\b/,'Ct').replace(/\bPlace\b/,'Pl').replace(/^(North|South|East|West) /,x=>x[0]+' ')
   if(!m)return {title:s.name||'Target',sub:s.desc||''}
   const side=parts[1]||m[2],what=parts.slice(2).join(' / ')||'Point'
-  return {title:what,sub:ab(parts[0])+' · '+side+(/bound/.test(side)?' · ':' side · ')+(m[1]==='Z'?'close-up':'core')+' · ID '+m[3]}
+  return {title:what,sub:ab(parts[0])+' · '+side+(/bound/.test(side)?' · ':' side · ')+'#'+m[3]}
 }
 function trackInfo(){
   if(guide&&!guide.connector&&!guide.dest)return
@@ -1468,21 +1534,24 @@ function drawTrack(){areaHeading();resetPill();drawCheckDots()
   setCoverage()
   points.forEach(s=>{
     const park=/ park$/i.test(s.name)
-    const m=LL.circleMarker(s.p,{radius:park?8:5,color:'white',weight:1.5,fillOpacity:1,fillColor:park?'#172d38':s.name.includes(' Z ')?'#ea8600':'#d7261e',renderer:ren}).addTo(overlay)
+    const m=LL.circleMarker(s.p,{radius:park?8:imported.drive?7:5,color:'white',weight:1.5,fillOpacity:1,fillColor:s.color||(park?'#172d38':s.name.includes(' Z ')?'#ea8600':'#d7261e'),renderer:ren}).addTo(overlay)
     if(park&&imported.id)m.bindTooltip(esc(library[imported.id].parking))
     if(!park)m.on('click',()=>{if(guide)return;imported.i=stops.indexOf(s);drawTrack()})
   })
   imported.ring=LL.circleMarker(stops[i].p,{radius:12,color:'#102d35',fill:false,weight:4,interactive:false,renderer:ren}).addTo(overlay)
-  $('go').textContent=guide?'Stop':imported.id?'Start':i===stops.length-1?'End':'Next'
+  $('driveRow').hidden=!imported.drive;$('near').classList.toggle('drive',!!imported.drive)
+  $('go').textContent=guide?'Stop':imported.drive?'Drive':imported.id?'Start':i===stops.length-1?'End':'Next'
   $('key').textContent=(imported.id?library[imported.id].miles+' mi · ':'')+(/^(Audit |Remaining |Segment |Main |Core |Previous R|Today )/.test(imported.id)?'Core targets':'Red core · Orange extra')
-  if(imported.id)$('key').textContent=library[imported.id].miles+' mi · Green = GPS pass'+(library[imported.id].plan.walk?' · Amber = dead end':'')
+  if(imported.drive)try{localStorage.setItem('sp_drive_stop_'+imported.drive.id,stops[i].key)}catch{}
+  if(imported.drive)$('key').textContent=imported.stops.filter(s=>!s.done).length+' left · '+imported.drive.miles+' mi'
+  if(imported.id)$('key').textContent=library[imported.id].miles+' mi'
   trackInfo()
 }
 function closeTrack(){
   if(library){archiveMode=true;fieldMenu()}
   stopGuide()
   rememberRoute('original')
-  flush(true);imported=null;resetPill();checkDots.clearLayers();overlay.clearLayers();$('loop').value=cur;$('go').textContent='Go';drawAll();fit()
+  flush(true);imported=null;$('driveRow').hidden=true;$('near').classList.remove('drive');showRec();resetPill();checkDots.clearLayers();overlay.clearLayers();$('loop').value=cur;$('go').textContent='Go';drawAll();fit()
 }
 function trackTools(){
   $('openMode').onclick=()=>{$('pn').hidden=true;showFieldList()}
@@ -1525,32 +1594,35 @@ function trackTools(){
 
 let showTr=false;let trLayer=null;
 function myTracks(){const P=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'))P.push(JSON.parse(localStorage.getItem(k)).pts)}}catch(e){}return P.map(p=>p.map(x=>[x[0],x[1]]))}
-function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><small>SANTA PAULA</small><h2>Ride tools</h2></div><button id="dismiss" aria-label="Close">×</button></div>
-  <button hidden disabled id="openMode">Film only</button>
-  <div class="pair"><button id="voice">Sound</button><button id="testVoice">Restart &amp; test</button></div>
-  <small id="voiceState" role="status"></small>
-  ${library?'<button id="archiveRoutes">'+(archiveMode?'Back to current routes':'Show archived routes and original map')+'</button>':''}
-  ${imported?.id?`<div id="geo"><b>${esc(library[imported.id].name)}</b><br>${isCurrent(imported.id)?library[imported.id].points+' targets · '+library[imported.id].miles+' mi'+(library[imported.id].added?' · '+library[imported.id].added+' from T1':'')+'<br>':/^Core [RT]/.test(imported.id)?library[imported.id].points+' targets · '+(Number(imported.id.slice(6))<=3?'Day 1':'Day 2')+'<br>':''}${library[imported.id].plan.walk?'Sidewalk labels follow adjacent traffic. Walk sidewalks. Amber dashes mark dead-end sections with an opposing leg. '+(isCurrent(imported.id)?'':library[imported.id].omitted+' likely GPS passes set aside. Footage unverified.')+'<br>':''}${library[imported.id].open?'Same stops as T1. Start on eastbound E Ventura near Palm. Finish at':'Park and return at'} ${esc(library[imported.id].parking)}.<br>First filming street · ${esc(library[imported.id].first)}<br>Last filming street · ${esc(library[imported.id].last)}<br><br>Follow one highlighted sidewalk at a time. Crossings and sidewalk paths are estimates. Confirm access on site.</div>
-  <button id="guide_nearest" class="dark">Start from nearest stretch</button>
-  <div class="pair"><button id="guide_resume">From selected stop</button><button id="guide_first">From beginning</button></div>
-  <button id="guide_car">Return to parking</button>
-  <label class="speed">Preview speed<select id="previewSpeed"><option value="10">10 mph</option><option value="12.5">12.5 mph</option><option value="15">15 mph</option></select></label>
-  <small>Blue · planned &nbsp; Green · GPS pass on this device<br>Green does not verify footage. Preview changes are temporary.</small>
-  <div class="pair"><button id="previewRide">Preview ride</button><button id="nextPin">Next stop on map</button></div>`:'<div id="geo">Amber means GPS pass. Check the footage to confirm visibility.</div>'}
-
-  <button id="overview">Fit route to screen</button>
+function panel(){const t=ghTok(),ride=imported?.id&&library[imported.id],drive=imported?.drive
+  $('pn').innerHTML=`<div class="tools"><div><small>SANTA PAULA</small><h2>Ride tools</h2></div><button id="dismiss" aria-label="Close">×</button></div>
+  <div id="geo">${ride?`<b>${esc(ride.name)}</b><br>${ride.points} targets · ${ride.miles} mi<br>Park and return at ${esc(ride.parking||'your car')}`:drive?`<b>${esc(drive.name)}</b><br>${imported.stops.length} stops · ${drive.miles} mi`:'Choose a route in the list at the top.'}</div>
+  ${ride?'<button id="guide_nearest" class="dark">Start from nearest stretch</button>':''}
+  ${drive?'<button id="answersPage" class="dark">Open the answers page</button>':''}
+  ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div>':''}
+  ${ride?'<button id="guide_car">Return to parking</button>':''}
   ${!library?'<button id="retryField">Retry built-in routes</button>':''}
+  <button id="pSy">Sync now</button>
+  <small id="voiceState" role="status"></small>
+  <details id="more"><summary>More</summary>
+  <small>${drive?'Red · to do &nbsp; Green · answered &nbsp; Black · not fixed. The blue line shows the stop order. Follow Apple Maps for one-way streets.':'Blue · planned &nbsp; Green · GPS pass on this device &nbsp; Amber · dead end or close-up. Green does not verify footage.'}</small>
+  ${ride?`<div class="pair"><button id="guide_resume">From selected stop</button><button id="guide_first">From beginning</button></div>
+  <div class="pair"><button id="previewRide">Preview ride</button><button id="nextPin">Next stop on map</button></div>
+  <label class="speed">Preview speed<select id="previewSpeed"><option value="10">10 mph</option><option value="12.5">12.5 mph</option><option value="15">15 mph</option></select></label>`:''}
+  <button id="overview">Fit route to screen</button>
+  <button hidden id="voice">Sound</button><button id="testVoice">Restart &amp; test sound</button>
+  <button id="history">Ride history</button>
+  <button id="pTr">${showTr?'Hide':'Show'} my recorded tracks</button>
+  ${library?'<button id="archiveRoutes">'+(archiveMode?'Back to current routes':'Show archived routes')+'</button>':''}
+  ${imported?'<button id="leave">Original map</button>':''}
   <input id="file" type="file" accept=".gpx,application/gpx+xml" hidden>
   <button id="import">Open another GPX file</button><div id="msg" role="alert"></div>
-  <small>Ride A1 through A5 in order from Main &amp; 7th. A6 is the Day 8 ride, formerly A5. Keep it for follow-up while footage is reviewed. A1–A6 cover 903 filming points from Main &amp; 7th. A7 is an optional loop for 18 scattered shots. These rides are provisional while review continues. Green shows GPS travel only. D rides remain in the archive. Earlier routes and progress are in the archive. Check posted signs and crossings. Walk on sidewalks. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
-  ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Original map</button>':''}
-  <button id="history">Ride history</button>
-
-  <button id="pTr">${showTr?'Hide':'Show'} my recorded tracks</button>
-  <button id="pSy">Sync now</button>
+  <button hidden disabled id="openMode">Film only</button>
   <details><summary>Encrypted sync settings</summary><p style="margin:10px 2px 4px">Auto-sync token ${t?'saved ✓ (paste only to replace)':'not set'}:</p><input id="pTk" type="password" autocomplete="off" placeholder="${t?'Token saved ✓':'github_pat_…'}">
   <button id="pSv">Save token</button>${t?'<button id="pOff">Turn off auto-sync</button>':''}
-  </details><button id="pX" class="dark">Close</button>`;$('pn').hidden=false;$('pn').scrollTop=0;trackTools();
+  </details></details>
+  <small>Paths and crossings are estimates. Check posted signs and access on site.</small>
+  <button id="pX" class="dark">Close</button>`;if(drive)$('answersPage').onclick=()=>$('markStop').click();$('pn').hidden=false;$('pn').scrollTop=0;trackTools();
   $('pX').onclick=()=>{$('pTk').value='';$('pn').hidden=true};
   $('pTr').onclick=()=>{showTr=!showTr;if(trLayer){map.removeLayer(trLayer);trLayer=null}if(showTr)trLayer=LL.polyline(myTracks(),{color:'#bf5af2',weight:3,opacity:.8,renderer:ren}).addTo(map);panel()};
   $('pSy').onclick=()=>{flush(true);syncNow()};
@@ -1599,6 +1671,7 @@ function navTick(){if(!nav||!D)return;
 $('go').onclick=()=>{
   if(guide){stopGuide();return}
   if(imported?.id){beginGuide(library[imported.id].open?'first':'nearest');return}
+  if(imported?.drive){const a=document.createElement('a');a.href='https://maps.apple.com/?daddr='+imported.stops[imported.i].p.join(',')+'&dirflg=d';a.target='_blank';a.rel='noopener noreferrer';a.click();return}
   if(imported){if(imported.i+1>=imported.stops.length){panel();return}imported.i++;drawTrack();return}
   nav=!nav;$('go').textContent=nav?'Stop':'Go';$('go').classList.toggle('stop',nav);
   if(nav){if(!me){nav=false;$('go').classList.remove('stop');$('go').textContent='Go';$('ntx').textContent='Waiting for GPS…';return}follow=true;$('ctr').classList.remove('on');tgt=null;navTick()}
@@ -1608,7 +1681,7 @@ function onPos(p){if(guide?.preview||hill.open||$('signalCar').open)return;const
   if(Number.isFinite(p.coords.speed)&&p.coords.speed>1&&acc<=20)rideMph=Math.max(10,Math.min(15,p.coords.speed*2.23694))
   gpsCourse=(p.coords.speed>1.5&&p.coords.heading!=null&&!isNaN(p.coords.heading))?p.coords.heading:null;
   if(lastQ&&ft(lastQ,q)>8)heading=bear(lastQ,q);
-  if(!lastQ||ft(lastQ,q)>8||t-lastRec>5000){lastRec=t;if(recOn){buf.push([+q[0].toFixed(5),+q[1].toFixed(5),Math.round(acc),t,imported?(imported.id||'GPX'):cur>=0?D.loops[cur].id:'all',0]);nPts++;if(trail)trail.addLatLng(q)}showRec()}
+  if(!lastQ||ft(lastQ,q)>8||t-lastRec>5000){lastRec=t;if(recOn&&!imported?.drive){buf.push([+q[0].toFixed(5),+q[1].toFixed(5),Math.round(acc),t,imported?(imported.id||'GPX'):cur>=0?D.loops[cur].id:'all',0]);nPts++;if(trail)trail.addLatLng(q)}showRec()}
   lastQ=q;me=q;accuracyNow=acc;fixTime=p.timestamp||Date.now();
   if(!meDot)meDot=LL.marker(q,{interactive:false,zIndexOffset:1000,icon:LL.divIcon({className:'puck',html:'<svg viewBox="0 0 40 40"><path d="M20 2l9 16H11z" fill="#0a84ff" opacity=".55"/><circle cx="20" cy="20" r="9" fill="#0a84ff" stroke="#fff" stroke-width="4"/></svg>',iconSize:[40,40],iconAnchor:[20,20]})}).addTo(gMe);else meDot.setLatLng(q);
   if(!trail)trail=LL.polyline([q],{color:'#1a73e8',weight:3,opacity:.6,renderer:ren}).addTo(gMe);
@@ -1621,12 +1694,12 @@ let wid=null;function startGPS(){if(!navigator.geolocation){$('gps').textContent
 $('gps').onclick=startGPS;
 $('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');if(me)map.setView(me,Math.max(map.getZoom(),17))};
 $('loop').onchange=e=>{stopGuide();const id=e.target.value
-  if(id==='signalCar1'||id==='signalCar2'){openSignalCar(+id.slice(-1));return}
+  if(id.startsWith('drive:')){rememberDay(id);openDrive(drivePack.drives.find(d=>'drive:'+d.id===id));return}
   if(id==='hills9'){openHills();return}
-  if(library?.[id]){openTrack(library[id].xml,id);return}
-  if(id==='gpx'){e.target.value=imported?.id||(imported?'gpx':cur);panel();return}
+  if(library?.[id]){rememberDay(id);openTrack(library[id].xml,id);showRec();return}
+  if(id==='gpx'){e.target.value=menuValue();panel();return}
   rememberRoute('original')
-  if(imported){flush(true);imported=null;resetPill();checkDots.clearLayers();overlay.clearLayers();$('go').textContent='Go'}flush(true);cur=+e.target.value;try{localStorage.setItem('sp_area',cur)}catch(x){};drawAll();fit()};
+  if(imported){flush(true);imported=null;$('driveRow').hidden=true;$('near').classList.remove('drive');resetPill();checkDots.clearLayers();overlay.clearLayers();$('go').textContent='Go'}flush(true);cur=+e.target.value;try{localStorage.setItem('sp_area',cur)}catch(x){};drawAll();fit()};
 function fit(){if(!D)return;const b=LL.latLngBounds([]);if(imported)imported.lines.forEach(l=>l.forEach(p=>b.extend(p)));else D.st.forEach((s,si)=>{if(inView(si))s.line.forEach(p=>b.extend(p))});if(b.isValid()){follow=false;$('ctr').classList.add('on');fitScreen(b)}}
 async function getData(){let k=(location.hash.match(/k=([\w-]+)/)||[])[1];
   try{if(k)localStorage.setItem('sp_key',k);else k=localStorage.getItem('sp_key')}catch(e){}if(!k)throw new Error('nokey');
