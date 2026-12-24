@@ -99,7 +99,7 @@ dialog h3{font-size:16px;margin:20px 0 8px}
  #sheet{left:auto;width:50%;margin:0;max-height:calc(100% - 8px)}
  #loc,#toast{bottom:calc(var(--bot) + 12px)}#loc{right:auto;left:10px}#toast{left:25%}
 }
-button.filmed{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f8c;border:2px solid #5b3f8c;border-radius:12px;font:inherit;font-weight:700}button.filmed[aria-pressed=true],.dot.filmed,.pin.filmed b{background:#5b3f8c;color:#fff}
+button.photo{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f8c;border:2px solid #5b3f8c;border-radius:12px;font:inherit;font-weight:700}button.photo[aria-pressed=true],.dot.photo,.pin.photo b{background:#5b3f8c;color:#fff}
 </style>
 </head>
 <body>
@@ -122,7 +122,7 @@ button.filmed{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3
  <p id="sync" role="status"></p>
  <button id="copy" style="width:100%;margin-top:8px;background:var(--go);color:#fff">Copy my results</button><button id="file" style="width:100%;margin-top:8px">Save answers file</button><textarea id="out" readonly hidden aria-label="Results"></textarea>
  <h3>Map key</h3>
- <div class="key"><span class="dot">1</span><span>Still to do, in driving order</span><span class="dot fixed">✓</span><span>Fixed</span><span class="dot not">✕</span><span>Not fixed (at least one finding)</span><span class="dot unsure">?</span><span>Can’t tell</span><span class="dot filmed">●</span><span>Filmed, waiting for review</span></div>
+ <div class="key"><span class="dot">1</span><span>Still to do, in driving order</span><span class="dot fixed">✓</span><span>Fixed</span><span class="dot not">✕</span><span>Not fixed (at least one finding)</span><span class="dot unsure">?</span><span>Can’t tell</span><span class="dot photo">●</span><span>Photo taken, waiting for review</span></div>
  <h3>Good to know</h3><p>Pins mark the findings, not parking. Park legally nearby. Your answers are saved here and in Copy my results. They don’t change the review viewer by themselves. This page doesn’t record a ride track.</p>
  <a class="b" id="ride" href="./">Open scooter rides</a></div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -133,10 +133,10 @@ const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(t
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}}}
 
 // ---- Marks. One entry per answer: key -> [value, time]. The newest entry wins when two devices meet.
-// a:ID = fixed | not | unsure | '' for a finding, r:ID = measurement, n:STOP = note.
+// a:ID = fixed | not | unsure | '' for a finding, r:ID = measurement, p:ID = '1' when photos were taken, n:STOP = note.
 const MARKS=window.fieldData?.sample?'sp_drive_sample_v1':'sp_drive_marks_v1'
 let marks={}
-const good=(k,e)=>/^[arn]:[\w-]{1,40}$/.test(k)&&Array.isArray(e)&&typeof e[0]==='string'&&e[0].length<=4000&&Number.isFinite(e[1])&&e[1]<Date.now()+864e5
+const good=(k,e)=>/^[arnp]:[\w-]{1,40}$/.test(k)&&Array.isArray(e)&&typeof e[0]==='string'&&e[0].length<=4000&&Number.isFinite(e[1])&&e[1]<Date.now()+864e5
 function merge(from){
  let news=false
  if(from&&typeof from==='object')for(const [k,e] of Object.entries(from)){
@@ -150,27 +150,28 @@ let saved=true
 function keep(){saved=store.set(MARKS,JSON.stringify(marks));syncSoon()}
 function put(k,v){marks[k]=[v,Math.max(Date.now(),(marks[k]?.[1]||0)+1)]}
 const ANSWERS={fixed:'Fixed',not:'Not fixed',unsure:'Can’t tell'}
-// "filmed" means new footage was taken and still has to be reviewed. It is not a decision.
-const answerOf=i=>({...ANSWERS,filmed:'Filmed'})[val('a:'+i.id)]||''
-const films=i=>i.need==='film'||i.need==='photo'
+// Photos still have to be reviewed, so "photo taken" is not a decision. An answer given on the spot is.
+const result=i=>val('a:'+i.id)||(val('p:'+i.id)&&'photo')
+const answerOf=i=>({...ANSWERS,photo:'Photo taken'})[result(i)]||''
+const pics=i=>i.need==='photo'
 
 // Drives come with the encrypted stop list, so new ones need no change here.
 let D,R,photos=[],AKEY=null,JOBS={},job='',cur={},me=null,watch=null,follow=false,open=false,map,labels,pins,mine
 const jobStops=j=>D.stops.filter(s=>s.route===j)
 const items=s=>s.spots.flatMap(x=>x.items)
 const left=s=>items(s).filter(i=>!answerOf(i)).length
-const state=s=>{const a=items(s).map(i=>val('a:'+i.id));return left(s)?'todo':a.includes('not')?'not':a.includes('unsure')?'unsure':a.includes('filmed')?'filmed':'fixed'}
-const mark=s=>({fixed:'✓',not:'✕',unsure:'?',filmed:'●',todo:s.n})[state(s)]
+const state=s=>{const a=items(s).map(result);return left(s)?'todo':a.includes('not')?'not':a.includes('unsure')?'unsure':a.includes('photo')?'photo':'fixed'}
+const mark=s=>({fixed:'✓',not:'✕',unsure:'?',photo:'●',todo:s.n})[state(s)]
 const feet=(a,b)=>Math.hypot((b[1]-a[1])*Math.cos(a[0]*Math.PI/180)*364320,(b[0]-a[0])*364320)
 const far=f=>f<1000?Math.round(f/10)*10+' ft':(f/5280).toFixed(1)+' mi'
 const from=()=>me||D.park.p
 const measured=i=>{const m=/^([\d.]+) (inches|percent|feet)\b/.exec(i.seen||'');return m&&{was:String(+m[1]),unit:m[2]}}
 const reading=i=>val('r:'+i.id)&&measured(i)?val('r:'+i.id)+' '+measured(i).unit:''
-const NEEDS={measure:'Measure',look:'Look',test:'Test',film:'Film',photo:'Photo'}
+const NEEDS={measure:'Measure',look:'Look',test:'Test',photo:'Photo'}
 const needs=s=>[...new Set(items(s).map(i=>NEEDS[i.need]).filter(Boolean))].join(' + ')
 const wants=i=>i.need==='measure'&&measured(i)
 const poles=s=>s.spots.filter(x=>x.pole).length
-const what=s=>{const a=items(s),n=needs(s),p=poles(s);if(p)return 'Test '+p+' signal pole'+(p>1?'s':'')+(p<s.spots.length?' + '+(s.spots.length-p)+' more to check':'');if(a.every(films))return n+' '+[...new Set(s.spots.map(x=>[x.street,x.side&&x.side+' side'].filter(Boolean).join(', ')))].join(' + ');return (n?n+' · ':'')+a[0].item+(a.length>1?' + '+(a.length-1)+' more here':'')+(a.length===1&&wants(a[0])?' · recorded '+a[0].seen:'')}
+const what=s=>{const a=items(s),n=needs(s),p=poles(s);if(p)return 'Test '+p+' signal pole'+(p>1?'s':'')+(p<s.spots.length?' + '+(s.spots.length-p)+' more to check':'');if(a.every(pics))return n+' '+[...new Set(s.spots.map(x=>[x.street,x.side&&x.side+' side'].filter(Boolean).join(', ')))].join(' + ');return (n?n+' · ':'')+a[0].item+(a.length>1?' + '+(a.length-1)+' more here':'')+(a.length===1&&wants(a[0])?' · recorded '+a[0].seen:'')}
 
 function current(){
  const all=jobStops(job)
@@ -241,10 +242,10 @@ function draw(){
  $('drive').href='https://maps.apple.com/?daddr='+s.p.join(',')+'&dirflg='+(scooter?'w':'d')
  $('go').hidden=open;$('drive').hidden=st!=='todo'
  // One finding: answer it right here. Several: each gets its own answer in the details.
- const a=items(s),single=a.length===1&&!films(a[0])
+ const a=items(s),single=a.length===1&&!pics(a[0])
  $('one').hidden=!single;$('do').hidden=single
  if(single)answers($('one'),val('a:'+a[0].id),v=>answer(s,v))
- else $('do').textContent=open?(left(s)?left(s)+' left here · Next stop':'Next stop'):left(s)===a.length?(a.every(films)?'What to '+needs(s).toLowerCase().replace(' + ',' or '):'Check '+a.length+' findings'):left(s)?'Finish '+left(s)+' of '+a.length+' findings':'Change answers'
+ else $('do').textContent=open?(left(s)?left(s)+' left here · Next stop':'Next stop'):left(s)===a.length?(a.every(pics)?'Photo or answer':'Check '+a.length+' findings'):left(s)?'Finish '+left(s)+' of '+a.length+' findings':'Change answers'
  noteState(s)
  $('more').hidden=!open;if(open)details(s)
  $('grab').setAttribute('aria-expanded',open)
@@ -262,15 +263,15 @@ function answers(box,now,pick){
  return box
 }
 const shown=new Set
-// One tap records that a place was filmed. The findings there can still be answered on the spot.
-function filmGroup(s,list){
- const k='f'+list[0].id,done=list.every(answerOf),set=(a,v)=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}
- const all=el('button',{className:'filmed',textContent:done?'Filmed ✓':'Filmed',onclick:()=>{const undo=list.every(i=>val('a:'+i.id)==='filmed');set(list.filter(i=>undo||!val('a:'+i.id)),undo?'':'filmed')}})
- all.setAttribute('aria-pressed',done)
- const each=el('details',{open:shown.has(k)},el('summary',{textContent:'Findings here · '+list.length}))
+// One tap records that a place was photographed. The findings there can also be answered on the spot.
+function photoGroup(s,list){
+ const k='f'+list[0].id,taken=list.every(i=>val('p:'+i.id)),set=(key,a,v)=>{for(const i of a)put(key+i.id,v);cur[job]=s.key;keep();draw()}
+ const all=el('button',{className:'photo',textContent:taken?'Photo taken ✓':'Photo taken',onclick:()=>set('p:',list,taken?'':'1')})
+ all.setAttribute('aria-pressed',taken)
+ const each=el('details',{open:list.length<4||shown.has(k)},el('summary',{textContent:'Or answer here · '+list.length+(list.length>1?' findings':' finding')}))
  each.ontoggle=()=>{if(each.open)shown.add(k);else shown.delete(k)}
- for(const i of list)each.append(el('div',{className:'find'},el('h4',{textContent:i.item+' · #'+i.id}),el('p',{textContent:[i.found,i.seen&&'Recorded '+i.seen,i.want&&'allowed '+i.want.toLowerCase()].filter(Boolean).join(' · ')}),answers(el('div',{className:'ans'}),val('a:'+i.id),v=>set([i],v))))
- return el('div',{className:'find'},el('h4',{textContent:NEEDS[list[0].need]+' this · '+list.length+(list.length>1?' findings':' finding')}),...[...new Set(list.map(i=>i.check).filter(Boolean))].map(t=>el('p',{textContent:t})),all,each)
+ for(const i of list)each.append(el('div',{className:'find'},el('h4',{textContent:i.item+' · #'+i.id}),el('p',{textContent:[i.found,i.seen&&'Recorded '+i.seen,i.want&&'allowed '+i.want.toLowerCase()].filter(Boolean).join(' · ')}),answers(el('div',{className:'ans'}),val('a:'+i.id),v=>set('a:',[i],v))))
+ return el('div',{className:'find'},el('h4',{textContent:'Take a wide photo and a close-up'}),el('p',{textContent:'Use your phone’s Camera app with location on. '+[...new Set(list.map(i=>i.check).filter(Boolean))].join(' ')}),all,each)
 }
 // One tap answers every finding in a group. Open it to answer them one by one.
 function group(s,title,list){
@@ -285,7 +286,7 @@ function details(s){
  const box=$('more'),top=box.dataset.key===s.key?box.scrollTop:0
  box.dataset.key=s.key;box.replaceChildren()
  const notes=new Set,many=items(s).length>1
- if(many&&!poles(s)&&!items(s).some(films)){
+ if(many&&!poles(s)&&!items(s).some(pics)){
   const a=items(s),v=val('a:'+a[0].id),same=a.every(i=>val('a:'+i.id)===v)?v:''
   box.append(el('h3',{textContent:'Same answer for all '+a.length}),answers(el('div',{className:'ans'}),same,v=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}))
  }
@@ -297,9 +298,9 @@ function details(s){
    for(const [title,list] of [['Button, sound and signs',x.items.filter(i=>!i.ground)],['Ground space and button position',x.items.filter(i=>i.ground)]])if(list.length)g.append(group(s,title,list))
    box.append(g);continue
   }
-  const film=x.items.filter(films);if(film.length)g.append(filmGroup(s,film))
+  const pic=x.items.filter(pics);if(pic.length)g.append(photoGroup(s,pic))
   let why=''
-  for(const i of x.items.filter(i=>!films(i))){
+  for(const i of x.items.filter(i=>!pics(i))){
    const dl=el('dl')
    for(const [k,t] of [['Finding',i.found],['Recorded',i.seen],['Allowed',i.want],['On site',i.check],['Fixed if',i.fix]])if(t)dl.append(el('dt',{textContent:k}),el('dd',{textContent:t}))
    const f=el('div',{className:'find'},el('h4',{textContent:(NEEDS[i.need]?NEEDS[i.need]+' · ':'')+i.item+(/^\d+$/.test(i.id)?' · #'+i.id:'')}),dl)
@@ -434,7 +435,7 @@ $('loc').onclick=()=>{
 }
 let filter='todo'
 function drawList(){
- $('chips').replaceChildren(...[['todo','To do'],['near','Nearby, all drives'],['not','Not fixed'],['unsure','Can’t tell'],['filmed','Filmed'],['fixed','Fixed']].map(([k,t])=>{
+ $('chips').replaceChildren(...[['todo','To do'],['near','Nearby, all drives'],['not','Not fixed'],['unsure','Can’t tell'],['photo','Photo taken'],['fixed','Fixed']].map(([k,t])=>{
   const b=el('button',{textContent:t,onclick:()=>{filter=k;drawList()}});b.setAttribute('aria-pressed',k===filter);return b}))
  const a=filter==='near'?D.stops.filter(s=>state(s)==='todo').sort((x,y)=>feet(from(),x.p)-feet(from(),y.p)):jobStops(job).filter(s=>state(s)===filter)
  $('rows').replaceChildren(...a.map(s=>el('button',{className:'row',onclick:()=>{$('list').close();open=false;select(s)}},
@@ -474,9 +475,9 @@ function exportAnswers(){
  for(const p of D.past||[])add(p,p.key)
  const out=[]
  for(const [id,{i,keys}] of rows){
-  const a=marks['a:'+id],m=marks['r:'+id],read=m?.[0]
-  if(!a&&!read||!/^\d+$/.test(id))continue
-  out.push({finding:+id,status:{fixed:'fixed',not:'not_fixed',unsure:'cant_tell',filmed:'filmed'}[a?.[0]]||null,reading:read?+read:null,unit:read?measured(i)?.unit||null:null,original:i.seen,stop_note:keys.map(k=>val('n:'+k).trim()).filter(Boolean).join(' / '),answered_at:new Date(Math.max(a?.[1]||0,m?.[1]||0)).toISOString(),item:i.item})
+  const a=marks['a:'+id],m=marks['r:'+id],pic=marks['p:'+id],read=m?.[0]
+  if(!a&&!read&&!pic||!/^\d+$/.test(id))continue
+  out.push({finding:+id,status:{fixed:'fixed',not:'not_fixed',unsure:'cant_tell'}[a?.[0]]||null,photo_taken:!!pic?.[0],reading:read?+read:null,unit:read?measured(i)?.unit||null:null,original:i.seen,stop_note:keys.map(k=>val('n:'+k).trim()).filter(Boolean).join(' / '),answered_at:new Date(Math.max(a?.[1]||0,m?.[1]||0,pic?.[1]||0)).toISOString(),item:i.item})
  }
  return {format:'santa-paula-field-answers',version:1,answers:out.sort((a,b)=>a.finding-b.finding)}
 }
