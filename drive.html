@@ -99,6 +99,7 @@ dialog h3{font-size:16px;margin:20px 0 8px}
  #sheet{left:auto;width:50%;margin:0;max-height:calc(100% - 8px)}
  #loc,#toast{bottom:calc(var(--bot) + 12px)}#loc{right:auto;left:10px}#toast{left:25%}
 }
+button.filmed{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f8c;border:2px solid #5b3f8c;border-radius:12px;font:inherit;font-weight:700}button.filmed[aria-pressed=true],.dot.filmed,.pin.filmed b{background:#5b3f8c;color:#fff}
 </style>
 </head>
 <body>
@@ -119,10 +120,10 @@ dialog h3{font-size:16px;margin:20px 0 8px}
 <dialog id="menu" aria-label="Menu"><div><header><h2>Choose a drive</h2><button data-close>Close</button></header>
  <div id="jobs"></div>
  <p id="sync" role="status"></p>
- <button id="copy" style="width:100%;margin-top:8px;background:var(--go);color:#fff">Copy my results</button><textarea id="out" readonly hidden aria-label="Results"></textarea>
+ <button id="copy" style="width:100%;margin-top:8px;background:var(--go);color:#fff">Copy my results</button><button id="file" style="width:100%;margin-top:8px">Save answers file</button><textarea id="out" readonly hidden aria-label="Results"></textarea>
  <h3>Map key</h3>
- <div class="key"><span class="dot">1</span><span>Still to do, in driving order</span><span class="dot fixed">✓</span><span>Fixed</span><span class="dot not">✕</span><span>Not fixed (at least one finding)</span><span class="dot unsure">?</span><span>Can’t tell</span></div>
- <h3>Good to know</h3><p>Pins mark the findings, not parking. Park legally nearby. Your answers are saved here and in Copy my results. They don’t change the review viewer. This page doesn’t record a ride track.</p>
+ <div class="key"><span class="dot">1</span><span>Still to do, in driving order</span><span class="dot fixed">✓</span><span>Fixed</span><span class="dot not">✕</span><span>Not fixed (at least one finding)</span><span class="dot unsure">?</span><span>Can’t tell</span><span class="dot filmed">●</span><span>Filmed, waiting for review</span></div>
+ <h3>Good to know</h3><p>Pins mark the findings, not parking. Park legally nearby. Your answers are saved here and in Copy my results. They don’t change the review viewer by themselves. This page doesn’t record a ride track.</p>
  <a class="b" id="ride" href="./">Open scooter rides</a></div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -149,25 +150,27 @@ let saved=true
 function keep(){saved=store.set(MARKS,JSON.stringify(marks));syncSoon()}
 function put(k,v){marks[k]=[v,Math.max(Date.now(),(marks[k]?.[1]||0)+1)]}
 const ANSWERS={fixed:'Fixed',not:'Not fixed',unsure:'Can’t tell'}
-const answerOf=i=>ANSWERS[val('a:'+i.id)]||''
+// "filmed" means new footage was taken and still has to be reviewed. It is not a decision.
+const answerOf=i=>({...ANSWERS,filmed:'Filmed'})[val('a:'+i.id)]||''
+const films=i=>i.need==='film'||i.need==='photo'
 
 // Drives come with the encrypted stop list, so new ones need no change here.
 let D,R,photos=[],AKEY=null,JOBS={},job='',cur={},me=null,watch=null,follow=false,open=false,map,labels,pins,mine
 const jobStops=j=>D.stops.filter(s=>s.route===j)
 const items=s=>s.spots.flatMap(x=>x.items)
 const left=s=>items(s).filter(i=>!answerOf(i)).length
-const state=s=>{const a=items(s).map(i=>val('a:'+i.id));return left(s)?'todo':a.includes('not')?'not':a.includes('unsure')?'unsure':'fixed'}
-const mark=s=>({fixed:'✓',not:'✕',unsure:'?',todo:s.n})[state(s)]
+const state=s=>{const a=items(s).map(i=>val('a:'+i.id));return left(s)?'todo':a.includes('not')?'not':a.includes('unsure')?'unsure':a.includes('filmed')?'filmed':'fixed'}
+const mark=s=>({fixed:'✓',not:'✕',unsure:'?',filmed:'●',todo:s.n})[state(s)]
 const feet=(a,b)=>Math.hypot((b[1]-a[1])*Math.cos(a[0]*Math.PI/180)*364320,(b[0]-a[0])*364320)
 const far=f=>f<1000?Math.round(f/10)*10+' ft':(f/5280).toFixed(1)+' mi'
 const from=()=>me||D.park.p
 const measured=i=>{const m=/^([\d.]+) (inches|percent|feet)\b/.exec(i.seen||'');return m&&{was:String(+m[1]),unit:m[2]}}
 const reading=i=>val('r:'+i.id)&&measured(i)?val('r:'+i.id)+' '+measured(i).unit:''
-const NEEDS={measure:'Measure',look:'Look',test:'Test'}
+const NEEDS={measure:'Measure',look:'Look',test:'Test',film:'Film',photo:'Photo'}
 const needs=s=>[...new Set(items(s).map(i=>NEEDS[i.need]).filter(Boolean))].join(' + ')
 const wants=i=>i.need==='measure'&&measured(i)
 const poles=s=>s.spots.filter(x=>x.pole).length
-const what=s=>{const a=items(s),n=needs(s),p=poles(s);if(p)return 'Test '+p+' signal pole'+(p>1?'s':'')+(p<s.spots.length?' + '+(s.spots.length-p)+' more to check':'');return (n?n+' · ':'')+a[0].item+(a.length>1?' + '+(a.length-1)+' more here':'')+(a.length===1&&wants(a[0])?' · recorded '+a[0].seen:'')}
+const what=s=>{const a=items(s),n=needs(s),p=poles(s);if(p)return 'Test '+p+' signal pole'+(p>1?'s':'')+(p<s.spots.length?' + '+(s.spots.length-p)+' more to check':'');if(a.every(films))return n+' '+[...new Set(s.spots.map(x=>[x.street,x.side&&x.side+' side'].filter(Boolean).join(', ')))].join(' + ');return (n?n+' · ':'')+a[0].item+(a.length>1?' + '+(a.length-1)+' more here':'')+(a.length===1&&wants(a[0])?' · recorded '+a[0].seen:'')}
 
 function current(){
  const all=jobStops(job)
@@ -177,7 +180,29 @@ function advance(s){
  const todo=jobStops(job).filter(x=>x!==s&&state(x)==='todo'),next=todo.find(x=>x.n>s.n)||todo[0]
  if(next)cur[job]=next.key
 }
-function place(){store.set(MARKS+'_at',JSON.stringify({job,cur}))}
+let spots={}
+function place(){const s=current();if(s)spots[job]=s.p;store.set(MARKS+'_at',JSON.stringify({job,cur,spots}))}
+// After a new list: if the stop you were on is gone, carry on at the nearest one still to do.
+function settle(){
+ for(const j of Object.keys(JOBS)){
+  const all=jobStops(j),p=spots[j];if(!cur[j]||!p||all.some(s=>s.key===cur[j]))continue
+  const next=all.filter(s=>state(s)==='todo').sort((a,b)=>feet(p,a.p)-feet(p,b.p))[0]
+  if(next)cur[j]=next.key;else delete cur[j]
+ }
+}
+function setup(){JOBS=Object.fromEntries(D.drives.map(d=>[d.id,d.name]));if(!JOBS[job])job=D.drives[0].id}
+let checked=0
+async function refreshList(){
+ if(!AKEY||!map||!navigator.onLine||Date.now()-checked<120000)return
+ checked=Date.now()
+ try{
+  const next=await pack('drive-stops.enc',{cache:'no-cache'})
+  if((next.v||0)<=(D.v||0))return
+  if(typing()||document.querySelector('dialog[open]')){checked=0;return}
+  const before=current();D=next;setup();settle();place();draw();if(current()?.key!==before?.key){open=false;draw();center(current())}
+  toast('Stop list updated')
+ }catch{}
+}
 const wide=()=>innerWidth>innerHeight&&innerHeight<=520
 function center(s){
  follow=false;$('loc').classList.remove('on')
@@ -216,10 +241,10 @@ function draw(){
  $('drive').href='https://maps.apple.com/?daddr='+s.p.join(',')+'&dirflg='+(scooter?'w':'d')
  $('go').hidden=open;$('drive').hidden=st!=='todo'
  // One finding: answer it right here. Several: each gets its own answer in the details.
- const a=items(s),single=a.length===1
+ const a=items(s),single=a.length===1&&!films(a[0])
  $('one').hidden=!single;$('do').hidden=single
  if(single)answers($('one'),val('a:'+a[0].id),v=>answer(s,v))
- else $('do').textContent=open?(left(s)?left(s)+' left here · Next stop':'Next stop'):left(s)===a.length?'Check '+a.length+' findings':left(s)?'Finish '+left(s)+' of '+a.length+' findings':'Change answers'
+ else $('do').textContent=open?(left(s)?left(s)+' left here · Next stop':'Next stop'):left(s)===a.length?(a.every(films)?'What to '+needs(s).toLowerCase().replace(' + ',' or '):'Check '+a.length+' findings'):left(s)?'Finish '+left(s)+' of '+a.length+' findings':'Change answers'
  noteState(s)
  $('more').hidden=!open;if(open)details(s)
  $('grab').setAttribute('aria-expanded',open)
@@ -237,6 +262,16 @@ function answers(box,now,pick){
  return box
 }
 const shown=new Set
+// One tap records that a place was filmed. The findings there can still be answered on the spot.
+function filmGroup(s,list){
+ const k='f'+list[0].id,done=list.every(answerOf),set=(a,v)=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}
+ const all=el('button',{className:'filmed',textContent:done?'Filmed ✓':'Filmed',onclick:()=>{const undo=list.every(i=>val('a:'+i.id)==='filmed');set(list.filter(i=>undo||!val('a:'+i.id)),undo?'':'filmed')}})
+ all.setAttribute('aria-pressed',done)
+ const each=el('details',{open:shown.has(k)},el('summary',{textContent:'Findings here · '+list.length}))
+ each.ontoggle=()=>{if(each.open)shown.add(k);else shown.delete(k)}
+ for(const i of list)each.append(el('div',{className:'find'},el('h4',{textContent:i.item+' · #'+i.id}),el('p',{textContent:[i.found,i.seen&&'Recorded '+i.seen,i.want&&'allowed '+i.want.toLowerCase()].filter(Boolean).join(' · ')}),answers(el('div',{className:'ans'}),val('a:'+i.id),v=>set([i],v))))
+ return el('div',{className:'find'},el('h4',{textContent:NEEDS[list[0].need]+' this · '+list.length+(list.length>1?' findings':' finding')}),...[...new Set(list.map(i=>i.check).filter(Boolean))].map(t=>el('p',{textContent:t})),all,each)
+}
 // One tap answers every finding in a group. Open it to answer them one by one.
 function group(s,title,list){
  const v=val('a:'+list[0].id),same=list.every(i=>val('a:'+i.id)===v)?v:'',done=list.filter(answerOf).length,k='g'+list[0].id
@@ -250,7 +285,7 @@ function details(s){
  const box=$('more'),top=box.dataset.key===s.key?box.scrollTop:0
  box.dataset.key=s.key;box.replaceChildren()
  const notes=new Set,many=items(s).length>1
- if(many&&!poles(s)){
+ if(many&&!poles(s)&&!items(s).some(films)){
   const a=items(s),v=val('a:'+a[0].id),same=a.every(i=>val('a:'+i.id)===v)?v:''
   box.append(el('h3',{textContent:'Same answer for all '+a.length}),answers(el('div',{className:'ans'}),same,v=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}))
  }
@@ -262,8 +297,9 @@ function details(s){
    for(const [title,list] of [['Button, sound and signs',x.items.filter(i=>!i.ground)],['Ground space and button position',x.items.filter(i=>i.ground)]])if(list.length)g.append(group(s,title,list))
    box.append(g);continue
   }
+  const film=x.items.filter(films);if(film.length)g.append(filmGroup(s,film))
   let why=''
-  for(const i of x.items){
+  for(const i of x.items.filter(i=>!films(i))){
    const dl=el('dl')
    for(const [k,t] of [['Finding',i.found],['Recorded',i.seen],['Allowed',i.want],['On site',i.check],['Fixed if',i.fix]])if(t)dl.append(el('dt',{textContent:k}),el('dd',{textContent:t}))
    const f=el('div',{className:'find'},el('h4',{textContent:(NEEDS[i.need]?NEEDS[i.need]+' · ':'')+i.item+(/^\d+$/.test(i.id)?' · #'+i.id:'')}),dl)
@@ -361,7 +397,8 @@ async function sync(){
 }
 const typing=()=>/^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName)
 addEventListener('online',()=>syncSoon(500))
-document.addEventListener('visibilitychange',()=>{if(AKEY)sync()})
+document.addEventListener('visibilitychange',()=>{if(AKEY)sync();if(!document.hidden)refreshList()})
+setInterval(()=>{if(!document.hidden)refreshList()},300000)
 
 // ---- Controls
 $('do').onclick=()=>{
@@ -397,7 +434,7 @@ $('loc').onclick=()=>{
 }
 let filter='todo'
 function drawList(){
- $('chips').replaceChildren(...[['todo','To do'],['near','Nearby, all drives'],['not','Not fixed'],['unsure','Can’t tell'],['fixed','Fixed']].map(([k,t])=>{
+ $('chips').replaceChildren(...[['todo','To do'],['near','Nearby, all drives'],['not','Not fixed'],['unsure','Can’t tell'],['filmed','Filmed'],['fixed','Fixed']].map(([k,t])=>{
   const b=el('button',{textContent:t,onclick:()=>{filter=k;drawList()}});b.setAttribute('aria-pressed',k===filter);return b}))
  const a=filter==='near'?D.stops.filter(s=>state(s)==='todo').sort((x,y)=>feet(from(),x.p)-feet(from(),y.p)):jobStops(job).filter(s=>state(s)===filter)
  $('rows').replaceChildren(...a.map(s=>el('button',{className:'row',onclick:()=>{$('list').close();open=false;select(s)}},
@@ -430,12 +467,30 @@ $('copy').onclick=async()=>{
  $('out').value=text;$('out').hidden=false
  try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied'}catch{$('out').select();$('copy').textContent='Select the text below to copy'}
 }
+// Every answer by finding number, including findings that have since left the list. answers.py writes the same shape.
+function exportAnswers(){
+ const rows=new Map,add=(i,key)=>{if(!rows.has(i.id))rows.set(i.id,{i,keys:[]});rows.get(i.id).keys.push(key)}
+ for(const s of D.stops)for(const i of items(s))add(i,s.key)
+ for(const p of D.past||[])add(p,p.key)
+ const out=[]
+ for(const [id,{i,keys}] of rows){
+  const a=marks['a:'+id],m=marks['r:'+id],read=m?.[0]
+  if(!a&&!read||!/^\d+$/.test(id))continue
+  out.push({finding:+id,status:{fixed:'fixed',not:'not_fixed',unsure:'cant_tell',filmed:'filmed'}[a?.[0]]||null,reading:read?+read:null,unit:read?measured(i)?.unit||null:null,original:i.seen,stop_note:keys.map(k=>val('n:'+k).trim()).filter(Boolean).join(' / '),answered_at:new Date(Math.max(a?.[1]||0,m?.[1]||0)).toISOString(),item:i.item})
+ }
+ return {format:'santa-paula-field-answers',version:1,answers:out.sort((a,b)=>a.finding-b.finding)}
+}
+$('file').onclick=async()=>{
+ const file=new File([JSON.stringify(exportAnswers(),null,1)],'santa-paula-field-answers.json',{type:'application/json'})
+ if(navigator.canShare?.({files:[file]}))try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
+ const a=el('a',{href:URL.createObjectURL(file),download:file.name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
 new ResizeObserver(()=>{if(!open)document.documentElement.style.setProperty('--sheet',$('sheet').offsetHeight+'px')}).observe($('sheet'))
 addEventListener('resize',()=>map?.invalidateSize())
 
 // ---- Start
-async function pack(file){
- const r=await fetch(file);if(!r.ok)throw Error('download')
+async function pack(file,how){
+ const r=await fetch(file,how);if(!r.ok)throw Error('download')
  return JSON.parse(new TextDecoder().decode(await unlock(new Uint8Array(await r.arrayBuffer()))))
 }
 async function load(){
@@ -444,12 +499,13 @@ async function load(){
  if(k)store.set('sp_key',k);else k=store.get('sp_key')
  if(!k)throw Error('key')
  AKEY=await crypto.subtle.importKey('raw',Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4)),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt','encrypt'])
- ;[D,R]=await Promise.all([pack('drive-stops.enc'),fetch('streets.json').then(r=>{if(!r.ok)throw Error('download');return r.json()})])
+ ;[D,R]=await Promise.all([pack('drive-stops.enc',{cache:'no-cache'}),fetch('streets.json').then(r=>{if(!r.ok)throw Error('download');return r.json()})])
  if(D.photos)pack('drive-photos.enc').then(p=>{photos=p;if(!typing())draw()}).catch(()=>{})
 }
 load().then(()=>{
- JOBS=Object.fromEntries(D.drives.map(d=>[d.id,d.name]));job=D.drives[0].id
- try{const a=JSON.parse(store.get(MARKS+'_at')||'{}');if(JOBS[a.job])job=a.job;cur=a.cur||{}}catch{}
+ setup();checked=Date.now()
+ try{const a=JSON.parse(store.get(MARKS+'_at')||'{}');if(JOBS[a.job])job=a.job;cur=a.cur||{};spots=a.spots||{}}catch{}
+ settle()
  const ask=new URLSearchParams(location.search).get('list');if(JOBS[ask])job=ask
  map=L.map('map',{zoomControl:false,preferCanvas:true,maxZoom:20,minZoom:12})
  L.polyline(R.lines,{color:'#d2cdc1',weight:9,interactive:false}).addTo(map)
