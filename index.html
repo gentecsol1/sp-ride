@@ -107,7 +107,7 @@ button,select{touch-action:manipulation;cursor:pointer}
 @media(max-width:380px){#top select{width:127px;font-size:15px}#sum b{font-size:15px}}
 #dir.card{background:#103f43}#dir .s{color:#c5ffe2;font-size:15px;font-weight:650}
 #dir .i{line-height:1.2}#go.stop{background:#a32729}
-#top.named{display:grid;grid-template-columns:124px minmax(0,1fr);gap:7px 10px}
+#top.named{display:grid;grid-template-columns:148px minmax(0,1fr);gap:7px 10px}
 #top.named select{grid-area:2/1;width:100%;font-size:15px;min-height:40px;padding:8px}
 #top.named>div{grid-area:2/2}
 #routeArea{grid-column:1/-1;font-size:17px;line-height:1.2;font-weight:750;overflow-wrap:anywhere}
@@ -1123,12 +1123,18 @@ $('hillClose').onclick=()=>hill.close()
 hill.onclose=()=>{lastQ=null;if(imported?.coverage)imported.coverage.previous=null;showRec()}
 
 
+// Display names only. Ride IDs stay the same for bookmarks, history and sync.
+const rideNames={'Audit A29':['A3','Downtown'],'Audit A26':['A5','Teague Dr hills, optional'],'Audit A28':['Old A3','12th St to Green St'],'Audit A24':['Old A1','Ventura St to Stanford St'],'Audit A25':['Old A2','Main St to Railroad Ave'],'Audit A27':['Old A1 + A2','Combined ride'],'Audit A11':['Day 9','Santa Barbara St to Main St']}
+const olderRides=new Set(['Audit A28','Audit A24','Audit A25','Audit A27','Audit A11'])
+function nameRides(rides){
+  for(const [id,[loop,title]] of Object.entries(rideNames))if(rides[id])Object.assign(rides[id],{title,name:loop+' · '+title})
+}
 function fieldMenu(){
   const menus=$('loop')
   menus.innerHTML=''
   for(const name of (archiveMode?['Audit A','Remaining D','Segment S','Main T','Core T','Today','Core R','Core P','Expanded','Previous R','Original map']:['Audit A'])){
     const group=document.createElement('optgroup')
-    group.label=name==='Audit A'?'Visual audit · Main & 7th':name==='Remaining D'?'Archive · previous D rides':name==='Segment S'?'Archive · before Days 6–7':name==='Main T'?'Archive · four longer rides':name==='Today'?'Archive · Route 1 alternate start':name==='Core T'?'Archive · earlier T routes':name==='Previous R'?'Previous combined rides · saved progress':name==='Core R'?'Archive · original combined rides':name==='Core P'?'Archive · individual rides':name
+    group.label=name==='Audit A'?'Scooter rides':name==='Remaining D'?'Archive · previous D rides':name==='Segment S'?'Archive · before Days 6–7':name==='Main T'?'Archive · four longer rides':name==='Today'?'Archive · Route 1 alternate start':name==='Core T'?'Archive · earlier T routes':name==='Previous R'?'Previous combined rides · saved progress':name==='Core R'?'Archive · original combined rides':name==='Core P'?'Archive · individual rides':name
     if(name==='Original map'){
       group.append(new Option('All areas','-1'))
       D.loops.forEach((p,i)=>group.append(new Option('Map '+p.id,String(i))))
@@ -1136,7 +1142,7 @@ function fieldMenu(){
       const rideIds=Object.keys(library).filter(id=>id.startsWith(name==='Expanded'?'Expanded ':name))
       if(name==='Audit A')rideIds.sort((a,b)=>{const rank=id=>activeRide(id)?revisedOrder.indexOf(id):10;return rank(a)-rank(b)})
       for(const id of rideIds){
-        if(!archiveMode&&!activeRide(id)&&id!=='Audit A11')continue
+        if(!archiveMode&&(olderRides.has(id)?id!==imported?.id:!activeRide(id)))continue
         if(name==='Previous R'){
           try{if(!Number(readProgress('stop',id))&&!JSON.parse(readProgress('pass',id)||'[]').length&&selectedRide()!==id)continue}
           catch{continue}
@@ -1146,11 +1152,13 @@ function fieldMenu(){
     }
     if(name!=='Previous R'||group.children.length)menus.append(group)
   }
-  if(!archiveMode&&fieldStops.length){
- menus.add(new Option('C1 · West photos + signals · Palm to Peck','signalCar1'))
- menus.add(new Option('C2 · East photos + signals · 8th to 12th & Main','signalCar2'))
-}
-  menus.add(new Option('H1 · Hills by car · optional','hills9'))
+  if(!archiveMode){
+    const drives=document.createElement('optgroup')
+    drives.label='Drive and stop'
+    for(const [id,name] of [['A3','A3 · Downtown'],['C1','C1 · West side'],['C2','C2 · East side']])drives.append(new Option(name+' · by car','drive:'+id))
+    drives.append(new Option('H1 · Hills, optional','hills9'))
+    menus.append(drives)
+  }else menus.add(new Option('H1 · Hills, optional','hills9'))
   menus.add(new Option('Open GPX…','gpx'))
   menus.value=imported?.id||(imported?'gpx':String(cur))
 }
@@ -1393,7 +1401,7 @@ async function loadField(){
     omitCaptured(revised,trimMaps);renameDay9(revised);labelRideDirections(revised)
     for(const k of [10,12,14,16,17,18,19,21,22,23])revised['Audit A'+k].name='Archived · '+revised['Audit A'+k].name
     for(const k of [29,28,27,24,25,26]){const ride=revised['Audit A'+k];ride.name+=' · '+ride.miles+' mi · Start near '+ride.parking}
-    for(const id of revisedOrder)revised[id].name+=' · Film only';for(const n of [28,27,24,25])revised["Audit A"+n].name="Backup · "+revised["Audit A"+n].name;Object.assign(routes,revised)
+    nameRides(revised);Object.assign(routes,revised)
     library=orderedLibrary(routes)
     archiveMode=false;fieldMenu()
     let id=defaultRide()
@@ -1401,7 +1409,7 @@ async function loadField(){
 
       localStorage.setItem('sp_far_first_seen','1')}catch{}
     id=({combined:'Audit A27',A1:'Audit A24',A2:'Audit A25',A3:'Audit A29',A4:'Audit A25',A5:'Audit A26'})[variantQuery.get('ride')]||id
-    if(!imported&&!nav)openTrack(library[id].xml,id)
+    if(!imported&&!nav){openTrack(library[id].xml,id);fieldMenu()}
     $('loop').disabled=false;$('go').disabled=false
     if(variantQuery.get('drive')==='H1')openHills()
   }catch{
@@ -1440,7 +1448,7 @@ function closestStop(){
   imported.i=a.reduce((n,s,j)=>ft(me,s.p)<ft(me,a[n].p)?j:n,0)
 }
 function stopLabel(s){
-  const m=/^[PRTSDA]\d+-\d+\s+([A-Z])\s+(\w+)\s+#(\d+)/.exec(s.name||''),parts=(s.desc||'').split(' / ')
+  const m=/^[PRTSDA]\d+(?:\+[A-Z]\d+)*-\d+\s+([A-Z])\s+(\w+)\s+#(\d+)/.exec(s.name||''),parts=(s.desc||'').split(' / ')
   const ab=t=>String(t||'').replace(/\bStreet\b/,'St').replace(/\bAvenue\b/,'Ave').replace(/\bBoulevard\b/,'Blvd').replace(/\bDrive\b/,'Dr').replace(/\bRoad\b/,'Rd').replace(/\bLane\b/,'Ln').replace(/\bCourt\b/,'Ct').replace(/\bPlace\b/,'Pl').replace(/^(North|South|East|West) /,x=>x[0]+' ')
   if(!m)return {title:s.name||'Target',sub:s.desc||''}
   const side=parts[1]||m[2],what=parts.slice(2).join(' / ')||'Point'
@@ -1542,7 +1550,7 @@ function panel(){const t=ghTok();$('pn').innerHTML=`<div class="tools"><div><sma
   ${!library?'<button id="retryField">Retry built-in routes</button>':''}
   <input id="file" type="file" accept=".gpx,application/gpx+xml" hidden>
   <button id="import">Open another GPX file</button><div id="msg" role="alert"></div>
-  <small>Ride A1 through A5 in order from Main &amp; 7th. A6 is the Day 8 ride, formerly A5. Keep it for follow-up while footage is reviewed. A1–A6 cover 903 filming points from Main &amp; 7th. A7 is an optional loop for 18 scattered shots. These rides are provisional while review continues. Green shows GPS travel only. D rides remain in the archive. Earlier routes and progress are in the archive. Check posted signs and crossings. Walk on sidewalks. Expanded includes Core and extra close-ups. Imported files last until reload.</small>
+  <small>A3 is the current downtown ride. A5 is an optional ride in the hills. Drives with stops are in the route list. Older rides and their progress are under Show archived routes. Green shows GPS travel only. Check posted signs and crossings. Walk on sidewalks. Imported files last until reload.</small>
   ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div><button id="leave">Original map</button>':''}
   <button id="history">Ride history</button>
 
@@ -1621,7 +1629,7 @@ let wid=null;function startGPS(){if(!navigator.geolocation){$('gps').textContent
 $('gps').onclick=startGPS;
 $('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');if(me)map.setView(me,Math.max(map.getZoom(),17))};
 $('loop').onchange=e=>{stopGuide();const id=e.target.value
-  if(id==='signalCar1'||id==='signalCar2'){openSignalCar(+id.slice(-1));return}
+  if(id.startsWith('drive:')){e.target.value=imported?.id||(imported?'gpx':String(cur));flush(true);location.href='drive.html?list='+id.slice(6);return}
   if(id==='hills9'){openHills();return}
   if(library?.[id]){openTrack(library[id].xml,id);return}
   if(id==='gpx'){e.target.value=imported?.id||(imported?'gpx':cur);panel();return}
