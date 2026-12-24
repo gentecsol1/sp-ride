@@ -99,6 +99,10 @@ dialog h3{font-size:16px;margin:20px 0 8px}
  #sheet{left:auto;width:50%;margin:0;max-height:calc(100% - 8px)}
  #loc,#toast{bottom:calc(var(--bot) + 12px)}#loc{right:auto;left:10px}#toast{left:25%}
 }
+.embed,.embed body{background:#fff}.embed #map,.embed #top,.embed #loc{visibility:hidden}.embed #grab,.embed #head,.embed #go,.embed #toast,.embed .two{display:none}#sheetTop{display:none}
+.embed #sheet{inset:0;max-width:none;max-height:none;height:100%;border-radius:0;box-shadow:none;padding:20px 20px 16px;box-sizing:border-box}
+.embed #sheetTop{display:block;flex:none;padding-right:56px}#sheetTop small{letter-spacing:2px;font-weight:800;font-size:11px;color:#49636b}#sheetTop h2{margin:2px 0 0;font-size:22px;line-height:1.2}#sheetTop p{margin:4px 0 0;font-size:15px;color:#49636b}
+.embed #more{flex:1;min-height:0}.embed .spot{border-top:0;background:#f0f6f4;border-radius:14px;padding:12px;margin-top:10px}.embed .find{border-color:#d7e2df}.embed .spot .ans button:not([aria-pressed=true]){background:#fff}.embed .meas{background:#fff}.embed #more>h3{font-size:15px}.embed textarea{border:1px solid #c3d5d2;border-radius:12px}
 button.photo{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f8c;border:2px solid #5b3f8c;border-radius:12px;font:inherit;font-weight:700}button.photo[aria-pressed=true],.dot.photo,.pin.photo b{background:#5b3f8c;color:#fff}
 </style>
 </head>
@@ -108,6 +112,7 @@ button.photo{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f
 <div id="top"><div><div id="name"></div><button id="listBtn">Stops</button><button id="menuBtn">Menu</button></div><span id="bar"><i></i></span></div>
 <button id="loc" aria-label="Show my location"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
 <section id="sheet" aria-label="Current stop">
+ <div id="sheetTop"><small id="stopNo"></small><h2 id="stopName"></h2><p id="stopWhat"></p></div>
  <button id="grab" aria-label="Show or hide details"><i></i></button>
  <button id="head"><img id="thumb" alt="" hidden><span><strong id="st"></strong><em id="wh"></em><small id="ds"></small></span></button>
  <div id="more" hidden></div>
@@ -146,9 +151,13 @@ function merge(from){
  return news
 }
 try{merge(JSON.parse(store.get(MARKS)||'{}'))}catch{}
+// The ride map shows this page in a sheet (?embed), with only the current stop's findings.
+const embed=new URLSearchParams(location.search).has('embed')&&parent!==window
+document.documentElement.classList.toggle('embed',embed)
 const val=k=>marks[k]?.[0]||''
 let saved=true
-function keep(){saved=store.set(MARKS,JSON.stringify(marks));syncSoon()}
+const reread=()=>{try{return merge(JSON.parse(store.get(MARKS)||'{}'))}catch{return false}}
+function keep(){reread();saved=store.set(MARKS,JSON.stringify(marks));syncSoon()}
 function put(k,v){marks[k]=[v,Math.max(Date.now(),(marks[k]?.[1]||0)+1)]}
 const ANSWERS={fixed:'Fixed',not:'Not fixed',unsure:'Can’t tell'}
 // Photos still have to be reviewed, so "photo taken" is not a decision. An answer given on the spot is.
@@ -197,14 +206,14 @@ function settle(){
 function setup(){JOBS=Object.fromEntries(D.drives.map(d=>[d.id,d.name]));if(!JOBS[job])job=D.drives[0].id}
 let checked=0
 async function refreshList(){
- if(!AKEY||!map||!navigator.onLine||Date.now()-checked<120000)return
+ if(!AKEY||!map||!navigator.onLine||Date.now()-checked<120000||embed&&parent.answersOpen())return
  checked=Date.now()
  try{
   const next=await pack('drive-stops.enc',{cache:'no-cache'})
   if((next.v||0)<=(D.v||0))return
   if(typing()||document.querySelector('dialog[open]')){checked=0;return}
   const before=current();D=next;setup();settle();place();draw();if(current()?.key!==before?.key){open=false;draw();center(current())}
-  toast('Stop list updated')
+  if(embed)parent.answersListChanged();else toast('Stop list updated')
  }catch{}
 }
 const wide=()=>innerWidth>innerHeight&&innerHeight<=520
@@ -263,6 +272,7 @@ function openPoint(s,i){
 }
 function draw(){
  const all=jobStops(job),s=current(),st=state(s)
+ if(embed){open=true;$('stopNo').textContent='STOP '+s.n+' OF '+all.length;$('stopName').textContent=s.name;$('stopWhat').textContent=what(s)}
  if(!open||point?.key!==s.key||!s.spots[point.i])point=null
  const n=v=>all.reduce((t,x)=>t+items(x).filter(i=>val('a:'+i.id)===v).length,0),togo=all.filter(x=>state(x)==='todo').length
  const tally=n('not')?n('not')+' not fixed':''
@@ -278,10 +288,10 @@ function draw(){
  $('drive').href='https://maps.apple.com/?daddr='+s.p.join(',')+'&dirflg='+(scooter?'w':'d')
  $('go').hidden=open;$('drive').hidden=st!=='todo'
  // One finding: answer it right here. Several: each gets its own answer in the details.
- const a=items(s),single=a.length===1&&!pics(a[0])
+ const a=items(s),single=a.length===1&&!pics(a[0])&&!embed
  $('one').hidden=!single;$('do').hidden=single
  if(single)answers($('one'),val('a:'+a[0].id),v=>answer(s,v))
- else $('do').textContent=point?'Back to map':open?(left(s)?left(s)+' left here · Next stop':'Next stop'):left(s)===a.length?(a.every(pics)?'Photo or answer':'Check '+a.length+' findings'):left(s)?'Finish '+left(s)+' of '+a.length+' findings':'Change answers'
+ else $('do').textContent=embed?(left(s)?'Done for now · '+left(s)+' left':'Done'):point?'Back to map':open?(left(s)?left(s)+' left here · Next stop':'Next stop'):left(s)===a.length?(a.every(pics)?'Photo or answer':'Check '+a.length+' findings'):left(s)?'Finish '+left(s)+' of '+a.length+' findings':'Change answers'
  noteState(s)
  $('more').hidden=!open;if(open)details(s)
  $('grab').setAttribute('aria-expanded',open)
@@ -323,7 +333,7 @@ function details(s){
  const box=$('more'),top=box.dataset.key===id?box.scrollTop:0
  box.dataset.key=id;box.replaceChildren()
  if(point)box.append(el('button',{className:'whole',textContent:'Show all '+s.spots.length+' points at this stop',onclick:()=>{point=null;draw()}}))
- const notes=new Set,many=items(s).length>1
+ const notes=new Set,many=items(s).length>1||embed
  if(found.length>1&&!list.some(x=>x.pole)&&!found.some(pics)){
   const a=found,v=val('a:'+a[0].id),same=a.every(i=>val('a:'+i.id)===v)?v:''
   box.append(el('h3',{textContent:'Same answer for all '+a.length}),answers(el('div',{className:'ans'}),same,v=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}))
@@ -437,11 +447,14 @@ async function sync(){
 }
 const typing=()=>/^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName)
 addEventListener('online',()=>syncSoon(500))
+// Another tab, or the ride map's sheet, saved an answer.
+addEventListener('storage',e=>{if(e.key===MARKS&&reread()&&map&&!typing())draw()})
 document.addEventListener('visibilitychange',()=>{if(AKEY)sync();if(!document.hidden)refreshList()})
 setInterval(()=>{if(!document.hidden)refreshList()},300000)
 
 // ---- Controls
 $('do').onclick=()=>{
+ if(embed)return parent.closeAnswers()
  const s=current()
  if(!open)return reveal(true)
  if(point)return reveal(false)
@@ -550,7 +563,7 @@ load().then(()=>{
  try{const a=JSON.parse(store.get(MARKS+'_at')||'{}');if(JOBS[a.job])job=a.job;cur=a.cur||{};spots=a.spots||{}}catch{}
  settle()
  const ask=new URLSearchParams(location.search).get('list');if(JOBS[ask])job=ask
- const want=D.stops.find(s=>s.key===new URLSearchParams(location.search).get('stop'));if(want){job=want.route;cur[job]=want.key;history.replaceState(null,'','drive.html'+location.hash)}
+ const want=D.stops.find(s=>s.key===new URLSearchParams(location.search).get('stop'));if(want){job=want.route;cur[job]=want.key;if(!embed)history.replaceState(null,'','drive.html'+location.hash)}
  map=L.map('map',{zoomControl:false,preferCanvas:true,maxZoom:20,minZoom:12})
  L.polyline(R.lines,{color:'#d2cdc1',weight:9,interactive:false}).addTo(map)
  L.polyline(R.lines,{color:'#fff',weight:6,interactive:false}).addTo(map)
@@ -570,7 +583,16 @@ load().then(()=>{
    labels.addLayer(L.marker([y,x],{interactive:false,keyboard:false,icon:L.divIcon({className:'lbl',html:t,iconSize:[0,0]})}))
   }
  })
- map.setView(D.park.p,15);$('load').remove();draw();overview();if(want){place();center(want)}if(AKEY)sync()
+ map.setView(D.park.p,15);$('load').remove();draw();overview();if(want){place();center(want)}
+ if(embed){
+  window.showStop=(route,key)=>{
+   const s=D.stops.find(s=>s.key===key);if(!s)return false
+   reread();document.activeElement?.blur();shown.clear();point=null;job=route;cur[job]=key;$('more').dataset.key='';place();draw();return true
+  }
+  window.sendAnswers=()=>syncSoon(300)
+  const w=parent.answersWant;if(w)showStop(w.route,w.key)
+ }
+if(AKEY)sync()
 }).catch(e=>{
  $('load').replaceChildren(el('span',{textContent:e.message==='key'?'Open your private ride link on this phone once, then come back here.':'Couldn’t load the stops. Check your signal and try again.'}),el('a',{className:'b',href:e.message==='key'?'./':location.href,textContent:e.message==='key'?'Open the ride app':'Try again'}))
 })
