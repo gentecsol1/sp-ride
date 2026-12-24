@@ -110,6 +110,8 @@ button,select{touch-action:manipulation;cursor:pointer}
 #top.named{display:block}
 #ans{position:fixed;z-index:901;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 8px);height:85dvh;max-width:570px;margin:auto;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 0 0 100vmax #071e2866;visibility:hidden;pointer-events:none}#ans.show{visibility:visible;pointer-events:auto}
 #ans iframe{width:100%;height:100%;border:0;display:block}#ansX{position:absolute;top:18px;right:18px;width:44px;height:44px;border:0;border-radius:50%;background:#eaf2f1;color:#103f43;font:700 26px system-ui}
+.grp b{position:absolute;transform:translate(-50%,-50%) rotate(var(--turn,0deg));min-width:34px;height:34px;padding:0 7px;box-sizing:border-box;border-radius:17px;display:grid;place-items:center;background:#fff;border:3px solid #e88200;color:#103f43;font:750 13px system-ui;box-shadow:0 1px 5px #0004}.grp.none b{border-color:#6b8791;color:#49636b}
+#pn .switch{display:flex;align-items:center;gap:12px;min-height:48px;margin-top:8px;padding:0 14px;background:#eaf2f1;border-radius:12px;font-weight:700}#pn .switch input{width:24px;height:24px;accent-color:#103f43;margin:0 0 0 auto;padding:0}#pn .dotkey i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
 #near.drive{flex-wrap:wrap}#driveRow{display:flex;gap:8px;width:100%}#driveRow[hidden]{display:none}#driveRow button{min-height:48px;border-radius:14px;border:0;background:#e6eeeb;color:#103f43;font:700 16px system-ui}#driveRow #markStop{flex:1}#driveRow button:not(#markStop){width:56px;font-size:22px}#driveRow #nextStop.ready{width:auto;padding:0 18px;font-size:16px;background:#103f43;color:#fff}
 #top.named select{width:100%;font-size:17px;font-weight:750;min-height:44px;padding:8px 12px;text-overflow:ellipsis}
 #top.named>div{margin-top:7px;padding-left:2px}#top.named #sum{display:inline}#top.named #key{display:inline;margin-left:8px}
@@ -210,7 +212,12 @@ $('bm').onclick=()=>BASES&&swapBase();
 let follow=true;map.on('dragstart',()=>{follow=false;$('ctr').classList.add('on')});
 // heading up / north up
 let mapRot=0,headUp=false;try{headUp=localStorage.getItem('sp_hu')==='1'}catch(e){}
-function rotMap(h){mapRot=h;$('map').style.transform=`translate(-50%,-50%) rotate(${-h}deg)`;$('cmp').querySelector('svg').style.transform=`rotate(${-h}deg)`;showNear()}
+// The map can be turned, so undo the turn before working out what was tapped.
+map.mouseEventToContainerPoint=e=>{
+  const x=e.clientX-innerWidth/2,y=e.clientY-innerHeight/2,a=mapRot*Math.PI/180,m=map.getContainer()
+  return LL.point(m.clientWidth/2+x*Math.cos(a)-y*Math.sin(a),m.clientHeight/2+x*Math.sin(a)+y*Math.cos(a))
+}
+function rotMap(h){mapRot=h;$('map').style.setProperty('--turn',h+'deg');$('map').style.transform=`translate(-50%,-50%) rotate(${-h}deg)`;$('cmp').querySelector('svg').style.transform=`rotate(${-h}deg)`;showNear()}
 function setHU(v){headUp=v;try{localStorage.setItem('sp_hu',v?'1':'0')}catch(e){};$('cmp').classList.toggle('hd',v);if(!v)rotMap(0);else setPuck()}
 $('cmp').onclick=()=>setHU(!headUp);$('cmp').classList.toggle('hd',headUp);
 let compass=null,gpsCourse=null,heading=null;
@@ -566,6 +573,7 @@ function stopGuide(){
   $('dir').hidden=true;$('top').style.visibility=''
   $('go').classList.remove('stop')
   if(imported)drawTrack()
+  drawPoints()
 }
 function beginGuide(mode){
   if(!imported?.id)return
@@ -1194,19 +1202,19 @@ function loadAnswers(){
   ansFrame=document.createElement('iframe');ansFrame.title='Answers for this stop';ansFrame.src='drive.html?embed=1'
   $('ans').prepend(ansFrame)
 }
-window.answersOpen=()=>$('ans').classList.contains('show')
-function openAnswers(){
-  const s=imported.stops[imported.i];window.answersWant={route:imported.drive.id,key:s.key}
-  $('pn').hidden=true
+function showSheet(want){
+  window.answersWant=want;$('pn').hidden=true
   const had=!!ansFrame;loadAnswers()
-  const page=ansFrame.contentWindow
+  const page=ansFrame.contentWindow,ok=()=>want.place?page.showPlace(want.place):page.showStop(want.route,want.key)
   // Start the frame again if it failed to load earlier, or its list is older than this one.
-  if(had&&!(page.showStop?page.showStop(answersWant.route,answersWant.key):page.document.readyState!=='complete'||page.document.querySelector('#load[role]')?.textContent==='Loading stops…'))page.location.reload()
+  if(had&&!(page.showStop?ok():page.document.readyState!=='complete'||page.document.querySelector('#load[role]')?.textContent==='Loading stops…'))page.location.reload()
   $('ans').classList.add('show')
 }
+window.answersOpen=()=>$('ans').classList.contains('show')
+const openAnswers=()=>showSheet({route:imported.drive.id,key:imported.stops[imported.i].key})
 window.closeAnswers=()=>{
   try{ansFrame.contentDocument.activeElement?.blur();ansFrame.contentWindow.sendAnswers?.()}catch{}
-  $('ans').classList.remove('show');driveBack()
+  $('ans').classList.remove('show');driveBack();drawPoints()
 }
 window.answersListChanged=async()=>{
   const id=imported?.drive?.id;await loadDrives();if(archiveMode||guide)return
@@ -1214,6 +1222,84 @@ window.answersListChanged=async()=>{
   fieldMenu()
 }
 $('ansX').onclick=window.closeAnswers
+
+// Show all points: every mapped finding, by place. Off until switched on. The file is kept on the phone after the first download.
+let allPoints=null,pointsOn=false,openOnly=false,stopTap=0
+const POINTS='all-points.enc',gAll=LL.layerGroup().addTo(map),gGroups=LL.layerGroup().addTo(map)
+try{pointsOn=localStorage.getItem('sp_all_points')==='1';openOnly=localStorage.getItem('sp_open_only')==='1'}catch{}
+async function readPoints(r){
+  const b=new Uint8Array(await r.arrayBuffer()),z=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},AKEY,b.slice(12))
+  const d=await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).json(),w=d.words,test=new Set(d.test),ground=new Set(d.ground)
+  let a=0,o=0
+  return {v:d.v,places:d.locs.map(([x,y,rows])=>{a+=x;o+=y;return {p:[a/1e6,o/1e6],rows}}),w,test,ground}
+}
+async function loadPoints(){
+  const store=window.caches?await caches.open('sp-points').catch(()=>null):null,saved=await store?.match(POINTS)
+  if(saved)try{allPoints=await readPoints(saved)}catch{}
+  const live=(async()=>{const r=await fetch(POINTS,{cache:'no-cache'});if(!r.ok)throw Error();const keep=r.clone(),d=await readPoints(r);await store?.put(POINTS,keep).catch(()=>{});return d})()
+  if(allPoints)live.then(d=>{if(d.v>allPoints.v){allPoints=d;drawPoints()}}).catch(()=>{})
+  else allPoints=await live
+}
+async function setPoints(on){
+  pointsOn=on;try{localStorage.setItem('sp_all_points',on?'1':'0')}catch{}
+  if(on&&!allPoints){
+    const say=t=>{if($('pointsState'))$('pointsState').textContent=t}
+    say('Loading all points…')
+    try{if(!window.DecompressionStream)throw Error('old');await loadPoints();say('')}
+    catch(e){pointsOn=false;try{localStorage.setItem('sp_all_points','0')}catch{};if($('pointsOn'))$('pointsOn').checked=false;say(e.message==='old'?'This needs iOS 16.4 or later.':'Couldn’t load the points. Check your signal and try again.')}
+  }
+  drawPoints()
+}
+const readMarks=()=>{try{return JSON.parse(localStorage.getItem('sp_drive_marks_v1')||'{}')}catch{return {}}}
+// Calls: 1 fixed, 2 not fixed, 3 can't tell, 4 and 5 the first two but to be rechecked, 6 and 7 from the earlier review.
+const settled=c=>c===1||c===2||c>5
+function placeState(s,marks){
+  let mine=false
+  for(const r of s.rows){if(marks['a:'+r[0]]?.[0])mine=true;else if(!settled(r[7]))return 'open'}
+  return mine?'mine':'footage'
+}
+const pointColor={open:'#e88200',mine:'#0b7a45',footage:'#6b8791'}
+function drawPoints(){
+  gAll.clearLayers();gGroups.clearLayers()
+  if(!pointsOn||!allPoints||guide)return
+  const marks=readMarks(),b=map.getBounds().pad(.1),z=map.getZoom(),near=z>=17,cells=new Map
+  for(const s of allPoints.places){
+    if(!b.contains(s.p))continue
+    const st=placeState(s,marks);if(openOnly&&st!=='open')continue
+    if(near){LL.circleMarker(s.p,{radius:s.rows.length>1?8:6,weight:2,color:'#fff',fillColor:pointColor[st],fillOpacity:1,interactive:false,renderer:ren}).addTo(gAll);continue}
+    const q=map.project(s.p,z),k=Math.floor(q.x/72)+','+Math.floor(q.y/72),c=cells.get(k)||{n:0,open:0,x:0,y:0,m:0}
+    c.n+=s.rows.length;c.m++;c.x+=q.x;c.y+=q.y;if(st==='open')c.open++;cells.set(k,c)
+  }
+  for(const c of cells.values()){
+    const at=map.unproject([c.x/c.m,c.y/c.m],z)
+    LL.marker(at,{keyboard:false,zIndexOffset:-500,icon:LL.divIcon({className:'grp'+(c.open?'':' none'),html:'<b>'+c.n+'</b>',iconSize:[0,0]})}).on('click',()=>{if(guide)return;follow=false;$('ctr').classList.add('on');map.setView(at,Math.min(z+2,17),{animate:false})}).addTo(gGroups)
+  }
+}
+map.on('moveend',drawPoints)
+map.on('click',e=>{
+  if(!pointsOn||!allPoints||guide||map.getZoom()<17||Date.now()-stopTap<400)return
+  const marks=readMarks(),hits=[]
+  for(const s of allPoints.places){
+    if(Math.abs(s.p[0]-e.latlng.lat)>.001||Math.abs(s.p[1]-e.latlng.lng)>.0012||openOnly&&placeState(s,marks)!=='open')continue
+    const d=map.latLngToContainerPoint(s.p).distanceTo(e.containerPoint);if(d<=26)hits.push({d,s})
+  }
+  if(!hits.length)return
+  hits.sort((a,b)=>a.d-b.d)
+  openPlaces(hits.filter(h=>h.d<=hits[0].d+8).slice(0,6).map(h=>h.s))
+})
+// One sheet lists every finding at the place, and at any others too close to tap apart.
+function openPlaces(list){
+  const {w,test,ground}=allPoints
+  const spots=list.flatMap(s=>{
+    const by=new Map
+    for(const r of s.rows){const k=r[1]+'/'+r[2]+'/'+test.has(r[3]);if(!by.has(k))by.set(k,[]);by.get(k).push(r)}
+    return [...by.values()].map(rows=>({p:s.p,street:w.street[rows[0][1]],side:w.side[rows[0][2]],bound:'',ph:null,note:'',where:'',pole:test.has(rows[0][3]),items:rows.map(r=>({
+      id:String(r[0]),item:w.item[r[3]],found:w.finding[r[4]],seen:w.seen[r[5]],want:w.want[r[6]],need:test.has(r[3])?'test':'',why:'',check:'',fix:'',...(ground.has(r[3])?{ground:true}:{}),
+      early:r[7]>5,call:r[7]?["","Fixed","Not fixed","Can’t tell","Fixed, to be rechecked","Not fixed, to be rechecked","Fixed","Not fixed"][r[7]]+(r[8]!=null&&w.why[r[8]]?' · '+w.why[r[8]]:''):''}))}))
+  })
+  const first=spots[0],id=Math.min(...list[0].rows.map(r=>r[0]))
+  showSheet({place:{key:'P-'+id,route:'',n:'',name:first.street+(first.side?' · '+first.side+' side':''),p:list[0].p,spots}})
+}
 $('markStop').onclick=openAnswers
 function fieldMenu(){
   const menus=$('loop')
@@ -1564,7 +1650,7 @@ function drawTrack(){areaHeading();resetPill();drawCheckDots()
     const park=/ park$/i.test(s.name)
     const m=LL.circleMarker(s.p,{radius:park?8:imported.drive?7:5,color:'white',weight:1.5,fillOpacity:1,fillColor:s.color||(park?'#172d38':s.name.includes(' Z ')?'#ea8600':'#d7261e'),renderer:ren}).addTo(overlay)
     if(park&&imported.id)m.bindTooltip(esc(library[imported.id].parking))
-    if(!park)m.on('click',()=>{if(guide)return;imported.i=stops.indexOf(s);drawTrack()})
+    if(!park)m.on('click',()=>{if(guide)return;stopTap=Date.now();imported.i=stops.indexOf(s);drawTrack()})
   })
   imported.ring=LL.circleMarker(stops[i].p,{radius:12,color:'#102d35',fill:false,weight:4,interactive:false,renderer:ren}).addTo(overlay)
   if(imported.drive){
@@ -1635,6 +1721,10 @@ function panel(){const t=ghTok(),ride=imported?.id&&library[imported.id],drive=i
   ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div>':''}
   ${ride?'<button id="guide_car">Return to parking</button>':''}
   ${!library?'<button id="retryField">Retry built-in routes</button>':''}
+  <label class="switch">Show all points<input type="checkbox" id="pointsOn"${pointsOn?' checked':''}></label>
+  <label class="switch" id="openRow"${pointsOn?'':' hidden style="display:none"'}>Still open only<input type="checkbox" id="openOnly"${openOnly?' checked':''}></label>
+  <small id="pointsState" role="status"></small>
+  <small class="dotkey" id="pointsKey"${pointsOn?'':' hidden'}><i style="background:#e88200"></i>Still open &nbsp; <i style="background:#6b8791"></i>Settled by footage &nbsp; <i style="background:#0b7a45"></i>Marked by you<br>Zoom in, then tap a point to mark it.</small>
   <button id="pSy">Sync now</button>
   <small id="voiceState" role="status"></small>
   <details id="more"><summary>More</summary>
@@ -1656,7 +1746,9 @@ function panel(){const t=ghTok(),ride=imported?.id&&library[imported.id],drive=i
   <button id="pSv">Save token</button>${t?'<button id="pOff">Turn off auto-sync</button>':''}
   </details></details>
   <small>Paths and crossings are estimates. Check posted signs and access on site.</small>
-  <button id="pX" class="dark">Close</button>`;if(drive){$('answersPage').onclick=openAnswers;$('allStops').onclick=()=>{location.href='drive.html?list='+encodeURIComponent(drive.id)+'&stop='+encodeURIComponent(imported.stops[imported.i].key)}}
+  <button id="pX" class="dark">Close</button>`;$('pointsOn').onchange=async e=>{await setPoints(e.target.checked);if(!$('pointsKey'))return;$('pointsKey').hidden=$('openRow').hidden=!pointsOn;$('openRow').style.display=pointsOn?'':'none'}
+  $('openOnly').onchange=e=>{openOnly=e.target.checked;try{localStorage.setItem('sp_open_only',openOnly?'1':'0')}catch{};drawPoints()}
+  if(drive){$('answersPage').onclick=openAnswers;$('allStops').onclick=()=>{location.href='drive.html?list='+encodeURIComponent(drive.id)+'&stop='+encodeURIComponent(imported.stops[imported.i].key)}}
   $('pn').hidden=false;$('pn').scrollTop=0;trackTools();
   $('pX').onclick=()=>{$('pTk').value='';$('pn').hidden=true};
   $('pTr').onclick=()=>{showTr=!showTr;if(trLayer){map.removeLayer(trLayer);trLayer=null}if(showTr)trLayer=LL.polyline(myTracks(),{color:'#bf5af2',weight:3,opacity:.8,renderer:ren}).addTo(map);panel()};
@@ -1744,7 +1836,7 @@ async function getData(){let k=(location.hash.match(/k=([\w-]+)/)||[])[1];
 getData().then(o=>{MBX=o.mbx;initBase();D={loops:o.loops,st:o.st};
   if(o.ver!==localStorage.getItem('sp_ver20')){DONE={};try{localStorage.setItem('sp_done20','{}');localStorage.setItem('sp_ver20',o.ver)}catch(e){}}
   $('menu').disabled=false;map.setView(D.loops[0].park,15)
-  loadField().then(()=>{startGPS();showRec();syncNow()})
+  loadField().then(()=>{if(pointsOn)setPoints(true);startGPS();showRec();syncNow()})
   if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})
 }).catch(e=>{$('sum').textContent=e.message==='nokey'?'Open this page from your private link.':'Could not load. Reload to try again.'});
 setTimeout(()=>map.invalidateSize(),50);
