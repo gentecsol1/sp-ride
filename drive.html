@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Santa Paula · Drive and stop</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Drive stops">
+<meta name="theme-color" content="#102d35">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light;--ink:#102d35;--soft:#4a646b;--line:#d5e0dd;--todo:#c8281e;--done:#0b7a45;--skip:#6a6f73;--go:#103f43;--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#eceae4;color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif}
+button,select,textarea,a{font:inherit;color:inherit;touch-action:manipulation}
+button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 14px;background:#e8f0ee;font-weight:650}
+:focus-visible{outline:3px solid #1769d2;outline-offset:2px}
+#map{position:fixed;inset:0;background:#eceae4;z-index:0}
+.lbl{white-space:nowrap;font:600 12px system-ui;color:#5d5a52;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.lbl span{position:absolute;transform:translate(-50%,-50%) rotate(var(--a))}
+.pin b{position:absolute;left:-15px;top:-15px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:2px solid #fff;color:#fff;background:var(--todo);font:750 13px system-ui;box-shadow:0 1px 4px #0006}
+.pin.on b{transform:scale(1.35);box-shadow:0 0 0 4px var(--ink)}
+.pin.car b{background:var(--ink);border-radius:9px}
+.me b{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:#1769d2;border:4px solid #fff;box-shadow:0 0 0 2px #1769d2}
+#top{position:fixed;z-index:5;top:calc(var(--top) + 8px);left:8px;right:8px;max-width:560px;margin:auto;background:var(--ink);color:#fff;border-radius:18px;padding:8px 8px 10px 14px;box-shadow:0 3px 14px #0004}
+#top>div{display:flex;align-items:center;gap:8px}
+#name{flex:1;font-weight:750;font-size:17px;line-height:1.2}
+#name small{display:block;font-weight:500;font-size:14px;color:#cfe2e0}
+#top button{background:#ffffff1f;color:#fff}
+#bar{display:block;height:7px;border-radius:4px;background:#ffffff2e;margin:8px 6px 0 0;overflow:hidden}
+#bar i{display:block;height:100%;background:#8ff0b8;width:0}
+#loc{position:fixed;z-index:4;right:10px;bottom:calc(var(--sheet,200px) + 12px);width:52px;height:52px;padding:0;background:#fff;box-shadow:0 2px 10px #0004;display:grid;place-items:center}
+#loc.on{background:#1769d2;color:#fff}
+#sheet{position:fixed;z-index:6;left:0;right:0;bottom:0;max-width:576px;margin:auto;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -3px 18px #0004;padding:0 14px calc(var(--bot) + 12px);display:flex;flex-direction:column;max-height:calc(100% - var(--top) - 96px)}
+#grab{background:none;min-height:30px;padding:0;display:grid;place-items:center;width:100%;border-radius:0}
+#grab i{width:46px;height:5px;border-radius:3px;background:#b9c7c4}
+#head{display:flex;gap:12px;align-items:center;background:none;padding:0;text-align:left;width:100%;border-radius:0;font-weight:400}
+#thumb{width:84px;height:84px;flex:none;border-radius:12px;object-fit:cover;object-position:50% 40%;background:#dfe7e4}
+#head span{flex:1}
+#head strong{display:block;font-size:19px;line-height:1.2}
+#head em{display:block;font-style:normal;margin-top:3px}
+#head small{display:block;font-size:14px;color:var(--soft);margin-top:3px}
+#grab,#head,#acts{flex:none}
+#more{overflow:auto;overscroll-behavior:contain;margin-top:12px;padding-bottom:4px}
+#more img{width:100%;border-radius:14px;display:block;max-height:46vh;object-fit:cover;object-position:50% 40%}
+#more h3{font-size:16px;margin:14px 0 4px}
+#more p{margin:4px 0}
+.find{border-top:1px solid var(--line);padding:12px 0}
+.find label{display:flex;gap:12px;align-items:center;min-height:44px;font-weight:700}
+.find input{width:26px;height:26px;flex:none;accent-color:var(--done)}
+.find dl{margin:4px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;font-size:15px}
+.find dt{color:var(--soft)}.find dd{margin:0}
+.why{background:#fff4d8;border-radius:12px;padding:10px 12px;margin-top:10px!important;font-size:15px}
+.meas{background:#e8f0ee;border-radius:14px;padding:12px;margin-top:10px}
+.meas label{display:block;min-height:0;font-weight:700}
+.meas>div{display:flex;gap:8px;align-items:center;margin-top:6px}
+.meas input{width:96px;height:48px;flex:none;border:1px solid #7f9691;border-radius:12px;background:#fff;padding:0 10px;font-size:19px;font-weight:700}
+.meas span{flex:1}.meas button{background:#fff;border:1px solid #a9bbb7}
+.meas button[aria-pressed=true]{background:var(--done);border-color:var(--done);color:#fff}
+textarea{width:100%;min-height:72px;border:1px solid #9fb2ae;border-radius:12px;padding:10px;font-size:16px;background:#fff}
+.two{display:flex;gap:8px;margin-top:10px}.two>*{flex:1}
+a.b{display:grid;place-items:center;min-height:48px;border-radius:14px;background:#e8f0ee;font-weight:650;text-decoration:none;text-align:center;padding:8px}
+#drive{flex:none;margin-top:12px;background:#1769d2;color:#fff;font-size:18px;font-weight:750;min-height:54px}
+#go{display:flex;gap:8px;flex:none;margin-top:12px}#go #drive{flex:1;margin:0}#go button{min-height:54px}#noteBtn.has{background:#fff4d8}
+.ans{display:flex;gap:8px;flex:none}.ans button{flex:1;padding:8px 4px;min-height:52px;background:#fff;border:2px solid var(--c);color:var(--c);font-weight:750}
+.ans [data-v=fixed]{--c:#0b7a45}.ans [data-v=not]{--c:#b3231a}.ans [data-v=unsure]{--c:#55606a}
+.ans [aria-pressed=true]{background:var(--c);color:#fff}
+#acts .ans{flex:1}#acts .ans button{min-height:58px;font-size:17px}
+.pin b{background:#103f43}.dot{width:30px;height:30px;border-radius:50%;background:#103f43;color:#fff;display:grid;place-items:center;font:750 13px system-ui;flex:none}.pin.fixed b,.dot.fixed{background:#0b7a45}.pin.not b,.dot.not{background:#c8281e}.pin.unsure b,.dot.unsure{background:#6a6f73}
+.pin.on b{box-shadow:0 0 0 4px #ffb000}.pin.car b{background:#fff;color:var(--ink);border-color:var(--ink)}
+.find h4{margin:0 0 6px;font-size:16px}.find .ans{margin-top:10px}.find details{margin-top:10px}.find summary{min-height:44px;display:flex;align-items:center;color:#175a9e;font-weight:650;cursor:pointer}.find .meas{margin-top:0}
+#sync{font-size:14px;color:var(--soft)}
+.spot{margin-top:14px;border-top:3px solid var(--ink);padding-top:10px}.spot h3{margin:0 0 6px}
+.at b{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:#ffb000;border:2px solid var(--ink)}
+#load{position:fixed;inset:0;z-index:20;background:var(--ink);color:#fff;display:grid;place-content:center;gap:16px;padding:30px;text-align:center;font-size:18px}#load a{color:var(--ink)}
+#acts{display:flex;gap:8px;margin-top:12px}
+#do{flex:1;background:var(--go);color:#fff;font-size:19px;min-height:58px;font-weight:750}
+#do.undo{background:#e8f0ee;color:var(--ink)}
+#toast{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(var(--sheet,200px) + 14px);background:var(--ink);color:#fff;border-radius:14px;padding:6px 6px 6px 16px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 140px);width:max-content}
+#toast button{background:#ffffff26;color:#fff;min-height:44px}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:576px;height:calc(100% - var(--top) - 24px);max-height:none;border-radius:22px 22px 0 0;color:var(--ink);background:#f4f7f6}
+dialog::backdrop{background:#0b2027a0}
+dialog>div{height:100%;overflow:auto;padding:0 14px calc(var(--bot) + 20px);overscroll-behavior:contain}
+dialog header{position:sticky;top:0;background:#f4f7f6;display:flex;align-items:center;justify-content:space-between;padding:12px 0;z-index:1}
+dialog h2{font-size:21px;margin:0}
+dialog h3{font-size:16px;margin:20px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{background:#fff;border:1px solid #a9bbb7;padding:8px 14px}
+.chips [aria-pressed=true],.job[aria-pressed=true]{background:var(--go);color:#fff;border-color:var(--go)}
+.row,.job{display:flex;width:100%;gap:12px;align-items:center;text-align:left;background:#fff;margin-top:8px;padding:12px;font-weight:400}
+.row span,.job span{flex:1}.row b,.job b{display:block}
+.row small,.job small{display:block;font-size:14px;color:var(--soft)}
+.job[aria-pressed=true] small{color:#d4e6e3}
+.key{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px 12px;align-items:center}
+.leaflet-control-attribution{display:none}
+@media(orientation:landscape) and (max-height:520px){
+ #top{right:auto;width:46%;margin:0}
+ #sheet{left:auto;width:50%;margin:0;max-height:calc(100% - 8px)}
+ #loc,#toast{bottom:calc(var(--bot) + 12px)}#loc{right:auto;left:10px}#toast{left:25%}
+}
+</style>
+</head>
+<body>
+<div id="load" role="status">Loading stops…</div>
+<div id="map"></div>
+<div id="top"><div><div id="name"></div><button id="listBtn">Stops</button><button id="menuBtn">Menu</button></div><span id="bar"><i></i></span></div>
+<button id="loc" aria-label="Show my location"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
+<section id="sheet" aria-label="Current stop">
+ <button id="grab" aria-label="Show or hide details"><i></i></button>
+ <button id="head"><img id="thumb" alt="" hidden><span><strong id="st"></strong><em id="wh"></em><small id="ds"></small></span></button>
+ <div id="more" hidden></div>
+ <div id="go"><a id="drive" class="b" target="_blank" rel="noopener noreferrer"></a><button id="noteBtn"></button></div>
+ <div id="acts"><div class="ans" id="one"></div><button id="do"></button></div>
+</section>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<dialog id="list" aria-label="Stops"><div><header><h2>Stops</h2><button data-close>Close</button></header>
+ <div class="chips" id="chips"></div><div id="rows"></div></div></dialog>
+<dialog id="menu" aria-label="Menu"><div><header><h2>Choose a drive</h2><button data-close>Close</button></header>
+ <div id="jobs"></div>
+ <p id="sync" role="status"></p>
+ <button id="copy" style="width:100%;margin-top:8px;background:var(--go);color:#fff">Copy my results</button><textarea id="out" readonly hidden aria-label="Results"></textarea>
+ <h3>Map key</h3>
+ <div class="key"><span class="dot">1</span><span>Still to do, in driving order</span><span class="dot fixed">✓</span><span>Fixed</span><span class="dot not">✕</span><span>Not fixed (at least one finding)</span><span class="dot unsure">?</span><span>Can’t tell</span></div>
+ <h3>Good to know</h3><p>Pins mark the findings, not parking. Park legally nearby. Your answers are saved here and in Copy my results. They don’t change the review viewer. This page doesn’t record a ride track.</p>
+ <a class="b" id="ride" href="./">Open scooter rides</a></div></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id)
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}}}
+
+// ---- Marks. One entry per answer: key -> [value, time]. The newest entry wins when two devices meet.
+// a:ID = fixed | not | unsure | '' for a finding, r:ID = measurement, n:STOP = note.
+const MARKS=window.fieldData?.sample?'sp_drive_sample_v1':'sp_drive_marks_v1'
+let marks={}
+const good=(k,e)=>/^[arn]:[\w-]{1,40}$/.test(k)&&Array.isArray(e)&&typeof e[0]==='string'&&e[0].length<=4000&&Number.isFinite(e[1])&&e[1]<Date.now()+864e5
+function merge(from){
+ let news=false
+ if(from&&typeof from==='object')for(const [k,e] of Object.entries(from)){
+  if(good(k,e)&&(!marks[k]||e[1]>marks[k][1])){marks[k]=[e[0],e[1]];news=true}
+ }
+ return news
+}
+try{merge(JSON.parse(store.get(MARKS)||'{}'))}catch{}
+const val=k=>marks[k]?.[0]||''
+let saved=true
+function keep(){saved=store.set(MARKS,JSON.stringify(marks));syncSoon()}
+function put(k,v){marks[k]=[v,Math.max(Date.now(),(marks[k]?.[1]||0)+1)]}
+const ANSWERS={fixed:'Fixed',not:'Not fixed',unsure:'Can’t tell'}
+const answerOf=i=>ANSWERS[val('a:'+i.id)]||''
+
+// Drives come with the encrypted stop list, so new ones need no change here.
+let D,R,photos=[],AKEY=null,JOBS={},job='',cur={},me=null,watch=null,follow=false,open=false,map,labels,pins,mine
+const jobStops=j=>D.stops.filter(s=>s.route===j)
+const items=s=>s.spots.flatMap(x=>x.items)
+const left=s=>items(s).filter(i=>!answerOf(i)).length
+const state=s=>{const a=items(s).map(i=>val('a:'+i.id));return left(s)?'todo':a.includes('not')?'not':a.includes('unsure')?'unsure':'fixed'}
+const mark=s=>({fixed:'✓',not:'✕',unsure:'?',todo:s.n})[state(s)]
+const feet=(a,b)=>Math.hypot((b[1]-a[1])*Math.cos(a[0]*Math.PI/180)*364320,(b[0]-a[0])*364320)
+const far=f=>f<1000?Math.round(f/10)*10+' ft':(f/5280).toFixed(1)+' mi'
+const from=()=>me||D.park.p
+const measured=i=>{const m=/^([\d.]+) (inches|percent|feet)\b/.exec(i.seen||'');return m&&{was:String(+m[1]),unit:m[2]}}
+const reading=i=>val('r:'+i.id)&&measured(i)?val('r:'+i.id)+' '+measured(i).unit:''
+const NEEDS={measure:'Measure',look:'Look',test:'Test'}
+const needs=s=>[...new Set(items(s).map(i=>NEEDS[i.need]).filter(Boolean))].join(' + ')
+const wants=i=>i.need==='measure'&&measured(i)
+const poles=s=>s.spots.filter(x=>x.pole).length
+const what=s=>{const a=items(s),n=needs(s),p=poles(s);if(p)return 'Test '+p+' signal pole'+(p>1?'s':'')+(p<s.spots.length?' + '+(s.spots.length-p)+' more to check':'');return (n?n+' · ':'')+a[0].item+(a.length>1?' + '+(a.length-1)+' more here':'')+(a.length===1&&wants(a[0])?' · recorded '+a[0].seen:'')}
+
+function current(){
+ const all=jobStops(job)
+ return all.find(s=>s.key===cur[job])||all.find(s=>state(s)==='todo')||all[0]
+}
+function advance(s){
+ const todo=jobStops(job).filter(x=>x!==s&&state(x)==='todo'),next=todo.find(x=>x.n>s.n)||todo[0]
+ if(next)cur[job]=next.key
+}
+function place(){store.set(MARKS+'_at',JSON.stringify({job,cur}))}
+const wide=()=>innerWidth>innerHeight&&innerHeight<=520
+function center(s){
+ follow=false;$('loc').classList.remove('on')
+ const z=Math.max(map.getZoom(),17)
+ const p=map.project(s.p,z).add(wide()?[innerWidth*.25,0]:[0,($('sheet').offsetHeight-$('top').offsetHeight)/2])
+ map.setView(map.unproject(p,z),z,{animate:false})
+}
+function overview(){
+ map.fitBounds(jobStops(job).map(s=>s.p),{paddingTopLeft:[30,$('top').offsetHeight+30],paddingBottomRight:wide()?[innerWidth*.52,20]:[30,$('sheet').offsetHeight+24],animate:false})
+}
+function select(s,show=true){job=s.route;cur[job]=s.key;place();draw();if(show)center(s)}
+
+function drawMap(s){
+ pins.clearLayers()
+ L.marker(D.park.p,{interactive:false,keyboard:false,icon:L.divIcon({className:'pin car',html:'<b>P</b>',iconSize:[0,0]})}).addTo(pins)
+ if(s.spots.length>1)for(const x of s.spots)L.marker(x.p,{interactive:false,keyboard:false,zIndexOffset:500,icon:L.divIcon({className:'at',html:'<b></b>',iconSize:[0,0]})}).addTo(pins)
+ for(const x of jobStops(job)){
+  const on=x===s
+  L.marker(x.p,{title:'Stop '+x.n+' · '+x.name,zIndexOffset:on?900:state(x)==='todo'?100:0,icon:L.divIcon({className:'pin '+state(x)+(on?' on':''),html:'<b>'+mark(x)+'</b>',iconSize:[0,0]})})
+   .on('click',()=>select(x,false)).addTo(pins)
+ }
+}
+function draw(){
+ const all=jobStops(job),s=current(),st=state(s)
+ const n=v=>all.reduce((t,x)=>t+items(x).filter(i=>val('a:'+i.id)===v).length,0),togo=all.filter(x=>state(x)==='todo').length
+ const tally=n('not')?n('not')+' not fixed':''
+ $('name').replaceChildren(JOBS[job],el('small',{textContent:(togo?togo+' of '+all.length+' stops left':'All stops answered')+(tally?' · '+tally:'')}))
+ $('bar').firstChild.style.width=100*(all.length-togo)/all.length+'%'
+ const ph=photos[s.spots.find(x=>x.ph!=null)?.ph]
+ $('thumb').hidden=!ph;if(ph)$('thumb').src=ph
+ $('st').textContent=s.n+' · '+s.name
+ $('wh').textContent=what(s)
+ dist(s)
+ const scooter=D.drives.find(d=>d.id===job).by==='scooter'
+ $('drive').textContent=(scooter?'Go to stop ':'Drive to stop ')+s.n
+ $('drive').href='https://maps.apple.com/?daddr='+s.p.join(',')+'&dirflg='+(scooter?'w':'d')
+ $('go').hidden=open;$('drive').hidden=st!=='todo'
+ // One finding: answer it right here. Several: each gets its own answer in the details.
+ const a=items(s),single=a.length===1
+ $('one').hidden=!single;$('do').hidden=single
+ if(single)answers($('one'),val('a:'+a[0].id),v=>answer(s,v))
+ else $('do').textContent=open?(left(s)?left(s)+' left here · Next stop':'Next stop'):left(s)===a.length?'Check '+a.length+' findings':left(s)?'Finish '+left(s)+' of '+a.length+' findings':'Change answers'
+ noteState(s)
+ $('more').hidden=!open;if(open)details(s)
+ $('grab').setAttribute('aria-expanded',open)
+ drawMap(s)
+}
+function dist(s){const n=items(s).length;const v=n===1&&answerOf(items(s)[0]);$('ds').textContent=(v?v:n+(n>1?' findings':' finding')+(n>1&&!left(s)?' answered':''))+' · '+far(feet(from(),s.p))+(me?' away':' from '+D.park.name)}
+function noteState(s){
+ const has=!!val('n:'+s.key).trim()
+ const m=items(s).filter(wants),got=m.length&&m.every(reading)
+ $('noteBtn').textContent=m.length?(got?'Reading ✓':'Reading'):has?'Note ✓':'Note';$('noteBtn').classList.toggle('has',has)
+}
+function answers(box,now,pick){
+ box.replaceChildren(...Object.entries(ANSWERS).map(([v,t])=>{
+  const b=el('button',{textContent:t,onclick:()=>pick(v===now?'':v)});b.dataset.v=v;b.setAttribute('aria-pressed',v===now);return b}))
+ return box
+}
+const shown=new Set
+// One tap answers every finding in a group. Open it to answer them one by one.
+function group(s,title,list){
+ const v=val('a:'+list[0].id),same=list.every(i=>val('a:'+i.id)===v)?v:'',done=list.filter(answerOf).length,k='g'+list[0].id
+ const set=(a,v)=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}
+ const each=el('details',{open:shown.has(k)},el('summary',{textContent:'One by one · '+done+' of '+list.length+' answered'}))
+ each.ontoggle=()=>{if(each.open)shown.add(k);else shown.delete(k)}
+ for(const i of list)each.append(el('div',{className:'find'},el('h4',{textContent:i.item+' · #'+i.id}),...(measured(i)?[el('p',{textContent:'Recorded '+i.seen+' · allowed '+i.want.toLowerCase()}),measureBox(i)]:[]),answers(el('div',{className:'ans'}),val('a:'+i.id),v=>set([i],v))))
+ return el('div',{className:'find'},el('h4',{textContent:title+' · all '+list.length}),el('p',{textContent:[...new Set(list.map(i=>i.check).filter(Boolean))].join(' ')}),answers(el('div',{className:'ans'}),same,v=>set(list,v)),each)
+}
+function details(s){
+ const box=$('more'),top=box.dataset.key===s.key?box.scrollTop:0
+ box.dataset.key=s.key;box.replaceChildren()
+ const notes=new Set,many=items(s).length>1
+ if(many&&!poles(s)){
+  const a=items(s),v=val('a:'+a[0].id),same=a.every(i=>val('a:'+i.id)===v)?v:''
+  box.append(el('h3',{textContent:'Same answer for all '+a.length}),answers(el('div',{className:'ans'}),same,v=>{for(const i of a)put('a:'+i.id,v);cur[job]=s.key;keep();draw()}))
+ }
+ for(const x of s.spots){
+  const g=el('div',{className:'spot'},el('h3',{textContent:x.street+(x.side?' · '+x.side+' side':'')+(x.where?' · '+x.where:'')}))
+  if(photos[x.ph])g.append(el('img',{src:photos[x.ph],alt:'Earlier footage near '+x.street}))
+  if(x.note&&!notes.has(x.note)){notes.add(x.note);g.append(el('p',{textContent:x.note}))}
+  if(x.pole){
+   for(const [title,list] of [['Button, sound and signs',x.items.filter(i=>!i.ground)],['Ground space and button position',x.items.filter(i=>i.ground)]])if(list.length)g.append(group(s,title,list))
+   box.append(g);continue
+  }
+  let why=''
+  for(const i of x.items){
+   const dl=el('dl')
+   for(const [k,t] of [['Finding',i.found],['Recorded',i.seen],['Allowed',i.want],['On site',i.check],['Fixed if',i.fix]])if(t)dl.append(el('dt',{textContent:k}),el('dd',{textContent:t}))
+   const f=el('div',{className:'find'},el('h4',{textContent:(NEEDS[i.need]?NEEDS[i.need]+' · ':'')+i.item+(/^\d+$/.test(i.id)?' · #'+i.id:'')}),dl)
+   if(i.why&&i.why!==why)f.append(el('p',{className:'why'},el('b',{textContent:'Why it’s still open: '}),i.why))
+   if(many)f.append(answers(el('div',{className:'ans'}),val('a:'+i.id),v=>{put('a:'+i.id,v);cur[job]=s.key;keep();draw()}))
+   if(wants(i))f.append(measureBox(i))
+   else if(measured(i)){
+    const m=el('details',{open:!!reading(i)||shown.has(i.id)},el('summary',{textContent:'Add a measurement (optional)'}),measureBox(i))
+    m.ontoggle=()=>{if(m.open)shown.add(i.id);else shown.delete(i.id)}
+    f.append(m)
+   }
+   why=i.why||why;g.append(f)
+  }
+  box.append(g)
+ }
+ const note=el('textarea',{id:'note',maxLength:4000,value:val('n:'+s.key),placeholder:'Access problem, what you saw, anything to remember'})
+ note.oninput=()=>{put('n:'+s.key,note.value);keep();noteState(s)}
+ box.append(el('h3',{},el('label',{htmlFor:'note',textContent:'Note for this stop'})),note)
+ const all=jobStops(job),step=d=>()=>select(all[(s.n-1+d+all.length)%all.length])
+ box.append(el('div',{className:'two'},el('button',{textContent:'Previous stop',onclick:step(-1)}),el('button',{textContent:'Next stop',onclick:step(1)})))
+ box.scrollTop=top
+}
+function measureBox(i){
+ const {was,unit}=measured(i),k='r:'+i.id
+ const box=el('input',{id:'meas'+i.id,inputMode:'decimal',autocomplete:'off',maxLength:12,value:val(k)})
+ const same=el('button',{type:'button',textContent:'Same: '+was})
+ const show=()=>same.setAttribute('aria-pressed',val(k)!==''&&+val(k)===+was)
+ const set=v=>{put(k,v!==''&&Number.isFinite(+v)?v:'');keep();show();noteState(current())}
+ box.oninput=()=>{const v=box.value.replace(',','.').replace(/[^\d.]/g,'').replace(/(\..*)\./g,'$1');if(v!==box.value)box.value=v;set(v)}
+ same.onclick=()=>{box.value=was;set(was)}
+ show()
+ return el('div',{className:'meas'},el('label',{htmlFor:'meas'+i.id,textContent:wants(i)?'Your reading · originally '+i.seen:'Your measurement'}),el('div',{},box,el('span',{textContent:unit}),same))
+}
+let timer=0
+function toast(text,undo){
+ clearTimeout(timer);$('toast').hidden=false;$('toast').firstChild.textContent=text
+ $('toast').lastChild.hidden=!undo;$('toast').lastChild.onclick=()=>{$('toast').hidden=true;undo()}
+ timer=setTimeout(()=>$('toast').hidden=true,6000)
+}
+function answer(s,v){
+ const k='a:'+items(s)[0].id,old=val(k)
+ put(k,v);if(v)advance(s);else cur[job]=s.key
+ open=false;keep();place();draw();center(current())
+ if(v)toast('Stop '+s.n+': '+ANSWERS[v].toLowerCase()+(wants(items(s)[0])&&!reading(items(s)[0])?' · no reading':'')+(saved?'':' · not saved on this phone'),()=>{
+  put(k,old);job=s.route;cur[job]=s.key;keep();place();draw();center(s)
+ })
+}
+
+// ---- Sync: one encrypted file per device in the repository, using the ride app's key and saved token.
+const API='https://api.github.com/repos/gentecsol1/sp-ride/contents/marks'
+const token=()=>store.get('sp_gh')||''
+let wait=0,busy=false,again=false,sent=store.get('sp_drive_sent')||'',seen={},status=''
+let device=store.get('sp_drive_device')
+if(!/^[0-9a-f]{16}$/.test(device||'')){device=[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join('');store.set('sp_drive_device',device)}
+function say(t){status=t;$('sync').textContent=t}
+function syncSoon(ms=15000){if(!AKEY)return;clearTimeout(wait);wait=setTimeout(sync,ms)}
+async function unlock(bytes){return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},AKEY,bytes.slice(12))}
+async function sync(){
+ if(!AKEY)return
+ if(busy){again=true;return}
+ if(!navigator.onLine)return say('Offline. Your marks are saved here and will sync later.')
+ busy=true
+ const tok=token(),auth=tok?{Authorization:'Bearer '+tok}:{}
+ try{
+  let mineSha=null,news=false
+  const r=await fetch(API+'?t='+Date.now(),{headers:{...auth,Accept:'application/vnd.github+json'},cache:'no-store'})
+  if(r.status!==404){
+   if(!r.ok)throw Error(r.status===401?'token':'read')
+   for(const f of await r.json()){
+    if(!/^[0-9a-f]{16}\.bin$/.test(f.name))continue
+    if(f.name===device+'.bin')mineSha=f.sha
+    if(seen[f.name]===f.sha)continue
+    const g=await fetch(API+'/'+f.name+'?t='+f.sha,{headers:{...auth,Accept:'application/vnd.github.raw+json'},cache:'no-store'})
+    if(!g.ok)throw Error('read')
+    try{news=merge(JSON.parse(new TextDecoder().decode(await unlock(new Uint8Array(await g.arrayBuffer())))).marks)||news}catch{}
+    seen[f.name]=f.sha
+   }
+  }
+  if(news){saved=store.set(MARKS,JSON.stringify(marks));if(!typing())draw()}
+  const text=JSON.stringify(Object.fromEntries(Object.entries(marks).sort()))
+  if(!tok)say('Marks are saved on this phone only. To sync, save the sync token in the ride app’s Ride tools.')
+  else{
+   if(text!==sent&&text!=='{}'){
+    const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},AKEY,new TextEncoder().encode(JSON.stringify({v:1,marks:JSON.parse(text)}))))
+    const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12)
+    let b='';for(let i=0;i<all.length;i+=0x8000)b+=String.fromCharCode(...all.subarray(i,i+0x8000))
+    const w=await fetch(API+'/'+device+'.bin',{method:'PUT',headers:{...auth,Accept:'application/vnd.github+json'},body:JSON.stringify({message:'update',content:btoa(b),...(mineSha?{sha:mineSha}:{})})})
+    if(!w.ok)throw Error(w.status===401||w.status===403?'token':'write')
+    seen[device+'.bin']=(await w.json()).content?.sha;sent=text;store.set('sp_drive_sent',text)
+   }
+   say('Synced '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))
+  }
+ }catch(e){say(e.message==='token'?'Sync token rejected. Replace it in the ride app’s Ride tools. Your marks are saved here.':'Couldn’t sync. Your marks are saved here and will be sent later.');syncSoon(60000)}
+ busy=false;if(again){again=false;syncSoon(2000)}
+}
+const typing=()=>/^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName)
+addEventListener('online',()=>syncSoon(500))
+document.addEventListener('visibilitychange',()=>{if(AKEY)sync()})
+
+// ---- Controls
+$('do').onclick=()=>{
+ const s=current()
+ if(!open)return reveal(true)
+ advance(s);open=false;place();draw();center(current())
+}
+const reveal=v=>{open=v;$('toast').hidden=true;draw()}
+$('head').onclick=()=>reveal(!open)
+$('noteBtn').onclick=()=>{
+ reveal(true)
+ const i=items(current()).find(i=>wants(i)&&!reading(i)),to=i?$('meas'+i.id):$('note')
+ to.focus({preventScroll:true});to.scrollIntoView({block:'center'})
+}
+let y0=0,dragged=false
+$('grab').style.touchAction='none'
+$('grab').onpointerdown=e=>{y0=e.clientY;dragged=false;$('grab').setPointerCapture(e.pointerId)}
+$('grab').onpointerup=e=>{const d=e.clientY-y0;if(Math.abs(d)>20){dragged=true;reveal(d<0)}}
+$('grab').onclick=()=>{if(dragged){dragged=false;return}reveal(!open)}
+$('loc').onclick=()=>{
+ if(!navigator.geolocation)return toast('This phone isn’t sharing location')
+ follow=true
+ if(me){$('loc').classList.add('on');map.setView(me,17);return}
+ if(watch!=null)navigator.geolocation.clearWatch(watch)
+ toast('Finding you…')
+ watch=navigator.geolocation.watchPosition(p=>{
+  const first=!me;me=[p.coords.latitude,p.coords.longitude]
+  mine.clearLayers();L.marker(me,{interactive:false,keyboard:false,icon:L.divIcon({className:'me',html:'<b></b>',iconSize:[0,0]})}).addTo(mine)
+  dist(current())
+  if(follow){$('loc').classList.add('on');map.setView(me,Math.max(map.getZoom(),16))}
+  if(first)$('toast').hidden=true
+ },()=>{follow=false;$('loc').classList.remove('on');if(!me)toast('Location is off here. The list still works.')},{enableHighAccuracy:true,maximumAge:2000,timeout:15000})
+}
+let filter='todo'
+function drawList(){
+ $('chips').replaceChildren(...[['todo','To do'],['near','Nearby, all drives'],['not','Not fixed'],['unsure','Can’t tell'],['fixed','Fixed']].map(([k,t])=>{
+  const b=el('button',{textContent:t,onclick:()=>{filter=k;drawList()}});b.setAttribute('aria-pressed',k===filter);return b}))
+ const a=filter==='near'?D.stops.filter(s=>state(s)==='todo').sort((x,y)=>feet(from(),x.p)-feet(from(),y.p)):jobStops(job).filter(s=>state(s)===filter)
+ $('rows').replaceChildren(...a.map(s=>el('button',{className:'row',onclick:()=>{$('list').close();open=false;select(s)}},
+  el('span',{className:'dot '+state(s),style:'flex:none',textContent:mark(s)}),
+  el('span',{},el('b',{textContent:s.name}),el('small',{textContent:(filter==='near'?JOBS[s.route]+' · ':'')+what(s)+' · '+far(feet(from(),s.p))}),
+   ...items(s).filter(reading).map(i=>el('small',{textContent:'Measured '+reading(i)+' · '+i.item})),val('n:'+s.key).trim()?el('small',{textContent:'Note: '+val('n:'+s.key).trim()}):''))))
+ if(!a.length)$('rows').append(el('p',{textContent:'No stops here.'}))
+}
+$('listBtn').onclick=()=>{drawList();$('list').showModal()}
+$('menuBtn').onclick=()=>{
+ $('out').hidden=true;$('copy').textContent='Copy my results'
+ $('jobs').replaceChildren(...Object.keys(JOBS).map(j=>{
+  const a=jobStops(j),n=a.filter(s=>state(s)==='todo').length,checks=a.reduce((t,s)=>t+items(s).length,0)
+  const b=el('button',{className:'job',onclick:()=>{job=j;open=false;place();draw();overview();$('menu').close()}},el('span',{},el('b',{textContent:JOBS[j]}),el('small',{textContent:n+' of '+a.length+' stops left · '+checks+' findings'+(D.drives.find(d=>d.id===j).miles?' · about '+D.drives.find(d=>d.id===j).miles+' mi loop':'')})))
+  b.setAttribute('aria-pressed',j===job);return b}))
+ $('menu').showModal()
+}
+for(const d of document.querySelectorAll('dialog')){
+ d.querySelector('[data-close]').onclick=()=>d.close()
+ d.onclick=e=>{if(e.target===d)d.close()}
+}
+$('copy').onclick=async()=>{
+ const lines=[]
+ for(const s of D.stops){
+  const note=val('n:'+s.key).trim(),a=items(s)
+  if(!note&&!a.some(i=>answerOf(i)||reading(i)))continue
+  lines.push(JOBS[s.route]+' · stop '+s.n+' · '+s.name+'\n'+a.map(i=>'  '+(/^\d+$/.test(i.id)?'#'+i.id+' ':'')+i.item+': '+(answerOf(i)||'not answered')+(reading(i)?' · measured '+reading(i)+' (recorded '+i.seen+')':'')).join('\n')+(note?'\n  Note: '+note:''))
+ }
+ const text=lines.join('\n\n')||'Nothing marked yet.'
+ $('out').value=text;$('out').hidden=false
+ try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied'}catch{$('out').select();$('copy').textContent='Select the text below to copy'}
+}
+new ResizeObserver(()=>{if(!open)document.documentElement.style.setProperty('--sheet',$('sheet').offsetHeight+'px')}).observe($('sheet'))
+addEventListener('resize',()=>map?.invalidateSize())
+
+// ---- Start
+async function pack(file){
+ const r=await fetch(file);if(!r.ok)throw Error('download')
+ return JSON.parse(new TextDecoder().decode(await unlock(new Uint8Array(await r.arrayBuffer()))))
+}
+async function load(){
+ if(window.fieldData){({D,R,photos}=window.fieldData);say('Marks stay on this device in this preview.');return}
+ let k=(location.hash.match(/k=([\w-]+)/)||[])[1]
+ if(k)store.set('sp_key',k);else k=store.get('sp_key')
+ if(!k)throw Error('key')
+ AKEY=await crypto.subtle.importKey('raw',Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4)),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt','encrypt'])
+ ;[D,R]=await Promise.all([pack('drive-stops.enc'),fetch('streets.json').then(r=>{if(!r.ok)throw Error('download');return r.json()})])
+ if(D.photos)pack('drive-photos.enc').then(p=>{photos=p;if(!typing())draw()}).catch(()=>{})
+}
+load().then(()=>{
+ JOBS=Object.fromEntries(D.drives.map(d=>[d.id,d.name]));job=D.drives[0].id
+ try{const a=JSON.parse(store.get(MARKS+'_at')||'{}');if(JOBS[a.job])job=a.job;cur=a.cur||{}}catch{}
+ const ask=new URLSearchParams(location.search).get('list');if(JOBS[ask])job=ask
+ map=L.map('map',{zoomControl:false,preferCanvas:true,maxZoom:20,minZoom:12})
+ L.polyline(R.lines,{color:'#d2cdc1',weight:9,interactive:false}).addTo(map)
+ L.polyline(R.lines,{color:'#fff',weight:6,interactive:false}).addTo(map)
+ labels=L.layerGroup().addTo(map);pins=L.layerGroup().addTo(map);mine=L.layerGroup().addTo(map)
+ map.on('dragstart',()=>{follow=false;$('loc').classList.remove('on')})
+ map.on('moveend',()=>{
+  labels.clearLayers()
+  if(map.getZoom()<16)return
+  const b=map.getBounds(),used=[]
+  for(const [y,x,name,a] of R.labels){
+   if(!b.contains([y,x]))continue
+   const p=map.latLngToContainerPoint([y,x])
+   if(used.some(u=>Math.hypot(u.x-p.x,u.y-p.y)<(u.name===name?260:60)))continue
+   used.push({x:p.x,y:p.y,name})
+   const t=el('span',{textContent:name});t.style.setProperty('--a',a+'deg')
+   labels.addLayer(L.marker([y,x],{interactive:false,keyboard:false,icon:L.divIcon({className:'lbl',html:t,iconSize:[0,0]})}))
+  }
+ })
+ map.setView(D.park.p,15);$('load').remove();draw();overview();if(AKEY)sync()
+}).catch(e=>{
+ $('load').replaceChildren(el('span',{textContent:e.message==='key'?'Open your private ride link on this phone once, then come back here.':'Couldn’t load the stops. Check your signal and try again.'}),el('a',{className:'b',href:e.message==='key'?'./':location.href,textContent:e.message==='key'?'Open the ride app':'Try again'}))
+})
+}
+</script>
+</body>
+</html>
