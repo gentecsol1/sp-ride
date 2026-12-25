@@ -120,7 +120,7 @@ dialog h3{font-size:16px;margin:20px 0 8px}
 .embed .meas{background:#fff;border-radius:12px}.call{background:#fff;border-radius:12px;padding:8px 12px!important;margin-top:10px!important;font-size:16px}.embed textarea{border:1px solid #9db5b2;border-radius:12px;font-size:17px}
 .embed #undo:not([hidden]){display:flex;align-items:center;gap:10px;flex:none;margin-top:10px;padding:4px 4px 4px 14px;background:#0b2428;color:#fff;border-radius:12px;font-size:16px;font-weight:650}#undo span{flex:1}#undo button{min-height:46px;background:#ffb000;color:#0b2428;font-weight:800}
 .embed #areasBtn:not([hidden]){display:block;flex:none;background:#eaf2f1;color:#103f43;font-weight:750;min-height:58px}.embed #do{font-size:18px}
-button.photo{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f8c;border:2px solid #5b3f8c;border-radius:12px;font:inherit;font-weight:700}button.photo[aria-pressed=true],.dot.photo,.pin.photo b{background:#5b3f8c;color:#fff}
+button.photo{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f8c;border:2px solid #5b3f8c;border-radius:12px;font:inherit;font-weight:700}button.photo[aria-pressed=true]{background:#5b3f8c;color:#fff}.dot.foot,.pin.foot b{background:#4d5b5a;color:#fff}.dot.photo,.pin.photo b{background:#5b3f8c;color:#fff}
 </style>
 </head>
 <body>
@@ -181,8 +181,8 @@ function keep(){reread();saved=store.set(MARKS,JSON.stringify(marks));syncSoon()
 function put(k,v){marks[k]=[v,Math.max(Date.now(),(marks[k]?.[1]||0)+1)]}
 const ANSWERS={fixed:'Fixed',not:'Not fixed',unsure:'Can’t tell'}
 // Photos still have to be reviewed, so "photo taken" is not a decision. An answer given on the spot is.
-const result=i=>val('a:'+i.id)||(val('p:'+i.id)&&'photo')
-const answerOf=i=>({...ANSWERS,photo:'Photo taken'})[result(i)]||''
+const result=i=>val('a:'+i.id)||(val('p:'+i.id)&&'photo')||(i.footage?'foot':'')
+const answerOf=i=>({...ANSWERS,photo:'Photo taken',foot:'Settled by footage'})[result(i)]||''
 const pics=i=>i.need==='photo'
 
 // Drives come with the encrypted stop list, so new ones need no change here.
@@ -190,10 +190,10 @@ let D,R,photos=[],AKEY=null,JOBS={},job='',cur={},me=null,watch=null,follow=fals
 const jobStops=j=>D.stops.filter(s=>s.route===j)
 const items=s=>s.spots.flatMap(x=>x.items)
 const left=s=>items(s).filter(i=>!answerOf(i)).length
-const stateOf=list=>{const a=list.map(result);return a.some(v=>!v)?'todo':a.includes('not')?'not':a.includes('unsure')?'unsure':a.includes('photo')?'photo':'fixed'}
+const stateOf=list=>{const a=list.map(result);return a.some(v=>!v)?'todo':a.includes('not')?'not':a.includes('unsure')?'unsure':a.includes('photo')?'photo':a.includes('foot')?'foot':'fixed'}
 const spotName=x=>x.street+(x.side?' · '+x.side+' side':'')+(x.where?' · '+x.where:'')
 const state=s=>stateOf(items(s))
-const mark=s=>({fixed:'✓',not:'✕',unsure:'?',photo:'●',todo:s.n})[state(s)]
+const mark=s=>({fixed:'✓',not:'✕',unsure:'?',photo:'●',foot:'✓',todo:s.n})[state(s)]
 const feet=(a,b)=>Math.hypot((b[1]-a[1])*Math.cos(a[0]*Math.PI/180)*364320,(b[0]-a[0])*364320)
 const far=f=>f<1000?Math.round(f/10)*10+' ft':(f/5280).toFixed(1)+' mi'
 const from=()=>me||D.park.p
@@ -594,7 +594,7 @@ function areaNames(s){
 const leftIn=x=>x.items.filter(i=>!result(i)).length
 function tally(list){
  const n=list.filter(i=>!result(i)).length;if(n)return n+(n<list.length?' of '+list.length+' left':' to check')
- return 'Done · '+[['fixed','fixed'],['not','not fixed'],['unsure','can’t tell'],['photo','photo taken']].map(([v,t])=>[list.filter(i=>result(i)===v).length,t]).filter(a=>a[0]).map(a=>a.join(' ')).join(', ')
+ return 'Done · '+[['fixed','fixed'],['not','not fixed'],['unsure','can’t tell'],['photo','photo taken'],['foot','settled by footage']].map(([v,t])=>[list.filter(i=>result(i)===v).length,t]).filter(a=>a[0]).map(a=>a.join(' ')).join(', ')
 }
 function setMarks(s,kind,list,v){
  undo={text:kind==='p:'?v?'Photo noted':'Photo mark removed':v?(list.length>1?list.length+' findings':list[0].item)+': '+ANSWERS[v]:'Answer cleared',was:list.map(i=>[kind+i.id,val(kind+i.id)])}
@@ -619,6 +619,7 @@ function finding(s,k,i,checked){
  const facts=[!/^not found$/i.test(i.seen||'')&&i.seen&&'Recorded: '+i.seen,i.want&&!/^see rec/i.test(i.want)&&'Limit: '+i.want].filter(Boolean)
  for(const t of facts)f.append(el('p',{className:'fact',textContent:t}))
  if(i.call)f.append(el('p',{className:'call'},el('b',{textContent:i.early?'Earlier footage review: ':'Footage review: '}),i.call))
+ if(i.footage)f.append(el('p',{className:'call'},el('b',{textContent:'Footage: '+i.footage+'. '}),'You can skip this one, or answer to change it.'))
  if(ask)f.append(measureBox(i))
  f.append(answers(el('div',{className:'ans'}),val('a:'+i.id),v=>setMarks(s,'a:',[i],v)))
  const extra=[!checked&&i.check&&['How to check: ',i.check],i.fix&&['Fixed if: ',i.fix],i.why&&['Why it’s still open: ',i.why]].filter(Boolean),size=!ask&&measured(i)

@@ -1183,7 +1183,7 @@ function drawFilter(){
 $('onlyBar').lastChild.onclick=()=>setOnly('')
 function typeMenu(){
   const n=new Map,m=readMarks(),add=(t,left)=>{const c=n.get(t)||{all:0,left:0};c.all++;c.left+=left;n.set(t,c)}
-  if(imported?.drive)for(const s of everyStop(imported.drive))for(const x of s.spots)for(const i of x.items)add(issueType(i.item),!m['a:'+i.id]?.[0]&&!m['p:'+i.id]?.[0])
+  if(imported?.drive)for(const s of everyStop(imported.drive))for(const x of s.spots)for(const i of x.items)add(issueType(i.item),!i.footage&&!m['a:'+i.id]?.[0]&&!m['p:'+i.id]?.[0])
   if(pointsOn&&allPoints)for(const t of allPoints.w.item)if(!n.has(issueType(t)))n.set(issueType(t),null)
   if(only&&!n.has(only))n.set(only,null)
   return '<option value="">All types</option>'+[...TYPES.map(t=>t[0]),'Other'].filter(t=>n.has(t)).map(t=>'<option'+(t===only?' selected':'')+' value="'+t+'">'+t+(n.get(t)?' · '+n.get(t).left+' left':imported?.drive?' · none on this drive':'')+'</option>').join('')
@@ -1191,7 +1191,7 @@ function typeMenu(){
 // A plan is a drive in parts: each part has its own stops and line, and the next one follows by itself.
 const allDrives=()=>[...(drivePack?.plans||[]),...(drivePack?.drives||[])]
 const partStops=t=>narrowed(t.keys.map(k=>drivePack.stops.find(s=>s.key===k)))
-const partLeft=t=>{const m=readMarks();return partStops(t).filter(s=>s.spots.some(x=>x.items.some(i=>!m['a:'+i.id]?.[0]&&!m['p:'+i.id]?.[0]))).length}
+const partLeft=t=>{const m=readMarks();return partStops(t).filter(s=>s.spots.some(x=>x.items.some(i=>!i.footage&&!m['a:'+i.id]?.[0]&&!m['p:'+i.id]?.[0]))).length}
 const nextPart=k=>{const t=imported.drive.parts||[];for(let n=1;n<t.length;n++){const j=(k+n)%t.length;if(partLeft(t[j]))return j}return -1}
 const driveStops=d=>narrowed(drivePack.stops.filter(s=>s.route===d.id&&!(shorter(d)&&photoStop(s))))
 const today=()=>new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).replace(',','')
@@ -1215,7 +1215,7 @@ function startDrive(){
 function rememberDay(id){try{localStorage.setItem('sp_day_pick',JSON.stringify({day:today(),id}))}catch{}}
 function driveState(){
   let marks={};try{marks=JSON.parse(localStorage.getItem('sp_drive_marks_v1')||'{}')}catch{}
-  for(const s of imported.stops){const v=s.ids.map(i=>marks['a:'+i]?.[0]||marks['p:'+i]?.[0]);s.left=v.filter(x=>!x).length;s.done=!s.left;s.color=!s.done?s.photo?'#7a4fc0':'#d7261e':v.includes('not')?'#172d38':'#0b7a45'}
+  for(const s of imported.stops){const v=s.ids.map(i=>marks['a:'+i]?.[0]||marks['p:'+i]?.[0]||s.foot.includes(i));s.left=v.filter(x=>!x).length;s.done=!s.left;s.color=!s.done?s.photo?'#7a4fc0':'#d7261e':v.includes('not')?'#172d38':'#0b7a45'}
 }
 function openDrive(d,part){
   onlyHere=!only||everyStop(d).some(s=>matching(s).spots.length)
@@ -1231,7 +1231,7 @@ function openDrive(d,part){
     const items=s.spots.flatMap(x=>x.items),poles=s.spots.filter(x=>x.pole).length,rest=items.length-s.spots.filter(x=>x.pole).flatMap(x=>x.items).length
     const what=[poles&&'Test '+poles+' signal pole'+(poles>1?'s':''),rest&&(poles?rest+' more to check':items[0].item+(rest>1?' + '+(rest-1)+' more':''))].filter(Boolean).join(' + ')
     const photo=photoStop(s)
-    return {p:s.p,name:s.name,photo,route:s.route,desc:(photo&&d.short?'Photo stop · ':'')+what,key:s.key,ids:items.map(i=>i.id)}
+    return {p:s.p,name:s.name,photo,route:s.route,desc:(photo&&d.short?'Photo stop · ':'')+what,key:s.key,ids:items.map(i=>i.id),foot:items.filter(i=>i.footage).map(i=>i.id)}
   })
   const route=leg||shorter(d)||d
   imported={miles:route.miles,lines:[route.line],points:[{p:drivePack.park.p,name:'Bank park',desc:''},...stops],stops,i:0,id:null,drive:d,part}
