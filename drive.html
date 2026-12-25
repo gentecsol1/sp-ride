@@ -736,7 +736,7 @@ $('menuBtn').onclick=()=>{
  $('out').hidden=true;$('copy').textContent='Copy my results'
  $('jobs').replaceChildren(...Object.keys(JOBS).map(j=>{
   const a=jobStops(j),n=a.filter(s=>state(s)==='todo').length,checks=a.reduce((t,s)=>t+items(s).length,0)
-  const b=el('button',{className:'job',onclick:()=>{job=j;open=false;place();draw();overview();$('menu').close()}},el('span',{},el('b',{textContent:JOBS[j]}),el('small',{textContent:n+' of '+a.length+' stops left · '+checks+' findings'+(D.drives.find(d=>d.id===j).miles?' · about '+D.drives.find(d=>d.id===j).miles+' mi loop':'')})))
+  const b=el('button',{className:'job',onclick:()=>{job=j;open=false;place();draw();overview();$('menu').close()}},el('span',{},el('b',{textContent:JOBS[j]}),el('small',{textContent:(D.drives.find(d=>d.id===j).optional?'Optional · ':'')+n+' of '+a.length+' stops left · '+checks+' findings'+(D.drives.find(d=>d.id===j).miles?' · about '+D.drives.find(d=>d.id===j).miles+' mi loop':'')})))
   b.setAttribute('aria-pressed',j===job);return b}))
  $('menu').showModal()
 }
@@ -780,6 +780,10 @@ addEventListener('resize',()=>map?.invalidateSize())
 
 // ---- Start
 async function pack(file,how){
+ if(typeof DecompressionStream==='function')try{
+  const r=await fetch(file.replace('.enc','.gz.enc'),how)
+  if(r.ok)return await new Response(new Blob([await unlock(new Uint8Array(await r.arrayBuffer()))]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+ }catch{}
  const r=await fetch(file,how);if(!r.ok)throw Error('download')
  return JSON.parse(new TextDecoder().decode(await unlock(new Uint8Array(await r.arrayBuffer()))))
 }
