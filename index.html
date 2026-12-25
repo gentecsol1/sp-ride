@@ -116,7 +116,7 @@ button,select{touch-action:manipulation;cursor:pointer}
 .grp b{position:absolute;transform:translate(-50%,-50%) rotate(var(--turn,0deg));min-width:34px;height:34px;padding:0 7px;box-sizing:border-box;border-radius:17px;display:grid;place-items:center;background:#fff;border:3px solid #e88200;color:#103f43;font:750 13px system-ui;box-shadow:0 1px 5px #0004}.grp.none b{border-color:#6b8791;color:#49636b}
 #pn .switch{display:flex;align-items:center;gap:12px;min-height:48px;margin-top:8px;padding:0 14px;background:#eaf2f1;border-radius:12px;font-weight:700}#pn .switch input{width:24px;height:24px;accent-color:#103f43;margin:0 0 0 auto;padding:0}#pn .dotkey i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
 #top #onlyBar{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border-radius:12px;background:#ffb000;color:#0b2428;font:750 15px/1.2 system-ui}#top #onlyBar[hidden]{display:none}#onlyBar span{flex:1}#onlyBar button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:#0b2428;color:#fff;font:inherit}#pn .pick{display:flex;align-items:center;gap:12px;min-height:52px;margin-top:8px;padding:0 8px 0 14px;background:#eaf2f1;border-radius:12px;font-weight:700}#pn .pick select{flex:1;min-width:0;min-height:44px;margin:0;border:0;border-radius:10px;background:#fff;color:#103f43;font:650 16px system-ui;padding:0 8px}
-#parts{flex:0 0 100%;display:flex;gap:6px}#parts[hidden]{display:none}#parts button{flex:1;min-width:0;min-height:50px;padding:4px;border:2px solid #ffffff40;border-radius:12px;background:none;color:#fff;font:700 13px/1.15 system-ui}#parts small{display:block;margin-top:2px;font-size:13px;font-weight:600;color:#c5ffe2}#parts [aria-current=true]{background:#fff;color:#103f43;border-color:#fff}#parts [aria-current=true] small{color:#0b6a3c}#top:has(#parts:not([hidden])){flex-wrap:wrap}
+#parts{flex:0 0 100%;display:flex;gap:6px}#parts[hidden]{display:none}#parts.many{overflow-x:auto;scrollbar-width:none}#parts.many::-webkit-scrollbar{display:none}#parts.many button{flex:0 0 auto;max-width:46%;padding:4px 12px}#parts button{flex:1;min-width:0;min-height:50px;padding:4px;border:2px solid #ffffff40;border-radius:12px;background:none;color:#fff;font:700 13px/1.15 system-ui}#parts small{display:block;margin-top:2px;font-size:13px;font-weight:600;color:#c5ffe2}#parts [aria-current=true]{background:#fff;color:#103f43;border-color:#fff}#parts [aria-current=true] small{color:#0b6a3c}#top:has(#parts:not([hidden])){flex-wrap:wrap}
 #near.drive{flex-wrap:wrap}#driveRow{display:flex;gap:8px;width:100%}#driveRow[hidden]{display:none}#driveRow button{min-height:48px;border-radius:14px;border:0;background:#e6eeeb;color:#103f43;font:700 16px system-ui}#driveRow #markStop{flex:1}#driveRow button:not(#markStop){width:56px;font-size:22px}#driveRow #nextStop.ready{width:auto;padding:0 18px;font-size:16px;background:#103f43;color:#fff}
 #top.named select{width:100%;font-size:17px;font-weight:750;min-height:44px;padding:8px 12px;text-overflow:ellipsis}
 #top.named>div{margin-top:7px;padding-left:2px}#top.named #sum{display:inline}#top.named #key{display:inline;margin-left:8px}
@@ -1192,7 +1192,7 @@ function typeMenu(){
 const allDrives=()=>[...(drivePack?.plans||[]),...(drivePack?.drives||[])]
 const partStops=t=>narrowed(t.keys.map(k=>drivePack.stops.find(s=>s.key===k)))
 // No check needed: settled by footage, or another finding at the same item is marked not fixed.
-const noCheck=(i,m)=>!!i.footage||i.g!=null&&!!drivePack.groups?.[i.g]?.some(k=>k!==i.id&&m['a:'+k]?.[0]==='not')
+const noCheck=(i,m)=>!!i.footage||!i.better&&i.g!=null&&!!drivePack.groups?.[i.g]?.some(k=>k!==i.id&&m['a:'+k]?.[0]==='not')
 const partLeft=t=>{const m=readMarks();return partStops(t).filter(s=>s.spots.some(x=>x.items.some(i=>!noCheck(i,m)&&!m['a:'+i.id]?.[0]&&!m['p:'+i.id]?.[0]))).length}
 const nextPart=k=>{const t=imported.drive.parts||[];for(let n=1;n<t.length;n++){const j=(k+n)%t.length;if(partLeft(t[j]))return j}return -1}
 const driveStops=d=>narrowed(drivePack.stops.filter(s=>s.route===d.id&&!(shorter(d)&&photoStop(s))))
@@ -1233,7 +1233,7 @@ function openDrive(d,part){
     const items=s.spots.flatMap(x=>x.items),poles=s.spots.filter(x=>x.pole).length,rest=items.length-s.spots.filter(x=>x.pole).flatMap(x=>x.items).length
     const what=[poles&&'Test '+poles+' signal pole'+(poles>1?'s':''),rest&&(poles?rest+' more to check':items[0].item+(rest>1?' + '+(rest-1)+' more':''))].filter(Boolean).join(' + ')
     const photo=photoStop(s)
-    return {p:s.p,name:s.name,photo,route:s.route,desc:(photo&&d.short?'Photo stop · ':'')+what,key:s.key,ids:items.map(i=>i.id),items}
+    return {p:s.p,name:s.name,photo,route:s.route,desc:s.walk!=null&&s.spots.length>1&&!(only&&onlyHere)?s.spots.length+' spots · '+(s.scoot?'good for the scooter':'walk')+', about '+(s.walk<1000?s.walk+' ft':(s.walk/5280).toFixed(1)+' mi')+' around':(photo&&d.short?'Photo stop · ':'')+what,mins:s.mins,key:s.key,ids:items.map(i=>i.id),items}
   })
   const route=leg||shorter(d)||d
   imported={miles:route.miles,lines:[route.line],points:[{p:drivePack.park.p,name:'Bank park',desc:''},...stops],stops,i:0,id:null,drive:d,part}
@@ -1343,7 +1343,7 @@ async function setPoints(on){
   drawPoints()
 }
 const readMarks=()=>{try{return JSON.parse(localStorage.getItem('sp_drive_marks_v1')||'{}')}catch{return {}}}
-// Calls: 1 fixed, 2 not fixed, 3 can't tell, 4 and 5 the first two but to be rechecked, 6 and 7 from the earlier review, 8 not measured because the item is already non-compliant.
+// Calls: 1 fixed, 2 not fixed, 3 can't tell, 4 and 5 the first two but to be rechecked, 6 and 7 from the earlier review, 8 not measured because the item is already non-compliant, 9 for RM to judge from the photos.
 const settled=c=>c===1||c===2||c>5
 const typed=s=>only?s.rows.filter(r=>issueType(allPoints.w.item[r[3]])===only):s.rows
 const packItems={of:null,map:new Map}
@@ -1390,7 +1390,7 @@ function openPlaces(list){
     for(const r of s.rows){const k=r[1]+'/'+r[2]+'/'+test.has(r[3]);if(!by.has(k))by.set(k,[]);by.get(k).push(r)}
     return [...by.values()].map(rows=>({p:s.p,street:w.street[rows[0][1]],side:w.side[rows[0][2]],bound:'',ph:null,note:'',where:'',pole:test.has(rows[0][3]),items:rows.map(r=>({
       id:String(r[0]),item:w.item[r[3]],found:w.finding[r[4]],seen:w.seen[r[5]],want:w.want[r[6]],need:test.has(r[3])?'test':'',why:'',check:'',fix:'',...(ground.has(r[3])?{ground:true}:{}),
-      early:r[7]===6||r[7]===7,plain:r[7]===8,call:r[7]?["","Fixed","Not fixed","Can’t tell","Fixed, to be rechecked","Not fixed, to be rechecked","Fixed","Not fixed","Not measured, item already non-compliant"][r[7]]+(r[8]!=null&&w.why[r[8]]?' · '+w.why[r[8]]:''):''}))}))
+      early:r[7]===6||r[7]===7,plain:r[7]>7,call:r[7]?["","Fixed","Not fixed","Can’t tell","Fixed, to be rechecked","Not fixed, to be rechecked","Fixed","Not fixed","Not measured, item already non-compliant","Needs your review from the photos in the viewer"][r[7]]+(r[8]!=null&&w.why[r[8]]?' · '+w.why[r[8]]:''):''}))}))
   })
   const first=spots[0],id=Math.min(...list[0].rows.map(r=>r[0]))
   showSheet({place:{key:'P-'+id,route:'',n:'',name:first.street+(first.side?' · '+first.side+' side':''),p:list[0].p,spots}})
@@ -1422,7 +1422,7 @@ function fieldMenu(){
   if(!archiveMode){
     const groups=[['','Field checks by car'],['cross','Optional · crossings'],['photo','Optional · photo stops, best first'],['other','Optional · overhead and side objects']].map(([kind,label])=>{
       const g=document.createElement('optgroup');g.label=label
-      for(const d of allDrives())if((d.optional||'')===kind)g.append(new Option(d.name,'drive:'+d.id))
+      for(const d of allDrives())if(!d.part&&(d.optional||'')===kind)g.append(new Option(d.name,'drive:'+d.id))
       return g
     }).filter(g=>g.children.length)
     ;(groups[groups.length-1]||menus).append(new Option('Hills (car, optional)','hills9'))
@@ -1723,6 +1723,12 @@ function stopLabel(s){
   const side=parts[1]||m[2],what=parts.slice(2).join(' / ')||'Point'
   return {title:what,sub:ab(parts[0])+' · '+side+(/bound/.test(side)?' · ':' side · ')+'#'+m[3]}
 }
+// Time for the stops left in this leg, with its driving: only photo legs carry an estimate.
+function hoursLeft(){
+  const a=imported.stops,left=a.filter(s=>!s.done);if(!left.length||a.some(s=>s.mins==null))return ''
+  const h=(left.reduce((t,s)=>t+s.mins,0)+imported.miles/20*60*left.length/a.length)/60
+  return ' · ~'+(h<.95?Math.max(5,Math.round(h*12)*5)+' min':h.toFixed(1)+' h')
+}
 function trackInfo(){
   if(guide&&!guide.connector&&!guide.dest)return
   const {stops,i}=imported,s=stops[i]
@@ -1754,20 +1760,22 @@ function drawTrack(){areaHeading();resetPill();drawCheckDots()
   imported.ring=LL.circleMarker(stops[i].p,{radius:12,color:'#102d35',fill:false,weight:4,interactive:false,renderer:ren}).addTo(overlay)
   if(imported.drive){
     const s=stops[i],n=s.left
-    $('markStop').textContent=s.done?'Change answers':n<s.ids.length?'Finish · '+n+' left':'Mark answers'
+    $('markStop').textContent=s.done?'Change answers':n<s.ids.length?'Finish · '+n+' left':s.photo?'Photos and answers':'Mark answers'
     const more=stops.some(x=>!x.done),k=s.done&&!more?nextPart(imported.part):-1
-    $('nextStop').textContent=s.done&&more?'Next stop ›':k>=0?'Next: '+imported.drive.parts[k].name.toLowerCase()+' ›':'›';$('nextStop').classList.toggle('ready',s.done&&more||k>=0)
+    $('nextStop').textContent=s.done&&more?'Next stop ›':k>=0?'Next: '+imported.drive.parts[k].name.replace(/^[A-Z]/,c=>c.toLowerCase())+' ›':'›';$('nextStop').classList.toggle('ready',s.done&&more||k>=0)
   }
   drawFilter()
   $('parts').hidden=!imported.drive?.parts
+  const many=imported.drive?.parts?.length>3;$('parts').classList.toggle('many',many)
   if(imported.drive?.parts)$('parts').replaceChildren(...imported.drive.parts.map((t,k)=>{
     const b=document.createElement('button'),n=partLeft(t),c=document.createElement('small');b.textContent=t.name;const none=!partStops(t).length;c.textContent=none?'None':n?n+' left':'Done ✓';b.disabled=none;b.append(c)
     b.setAttribute('aria-current',k===imported.part);b.onclick=()=>{if(!guide&&k!==imported.part)openDrive(imported.drive,k)};return b}))
+  if(many){const b=$('parts').children[imported.part];$('parts').scrollLeft=b.offsetLeft-$('parts').offsetLeft-($('parts').clientWidth-b.offsetWidth)/2}
   $('driveRow').hidden=!imported.drive;$('near').classList.toggle('drive',!!imported.drive)
   $('go').textContent=guide?'Stop':imported.drive?'Drive':imported.id?'Start':i===stops.length-1?'End':'Next'
   $('key').textContent=(imported.id?library[imported.id].miles+' mi · ':'')+(/^(Audit |Remaining |Segment |Main |Core |Previous R|Today )/.test(imported.id)?'Core targets':'Red core · Orange extra')
   if(imported.drive)try{localStorage.setItem(stopSlot(),stops[i].key)}catch{}
-  if(imported.drive)$('key').textContent=imported.stops.filter(s=>!s.done).length+' left'+(only&&onlyHere?'':' · '+imported.miles+' mi')
+  if(imported.drive)$('key').textContent=imported.stops.filter(s=>!s.done).length+' left'+(only&&onlyHere?'':' · '+imported.miles+' mi'+hoursLeft())
   if(imported.id)$('key').textContent=library[imported.id].miles+' mi'
   trackInfo()
 }
@@ -1820,7 +1828,7 @@ let showTr=false;let trLayer=null;
 function myTracks(){const P=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'))P.push(JSON.parse(localStorage.getItem(k)).pts)}}catch(e){}return P.map(p=>p.map(x=>[x[0],x[1]]))}
 function panel(){const t=ghTok(),ride=imported?.id&&library[imported.id],drive=imported?.drive
   $('pn').innerHTML=`<div class="tools"><div><small>SANTA PAULA</small><h2>Ride tools</h2></div><button id="dismiss" aria-label="Close">×</button></div>
-  <div id="geo">${ride?`<b>${esc(ride.name)}</b><br>${ride.points} targets · ${ride.miles} mi<br>Park and return at ${esc(ride.parking||'your car')}`:drive?`<b>${esc(drive.name)}</b><br>${imported.stops.length} stops${only&&onlyHere?', only '+only.toLowerCase():' · '+imported.miles+' mi'}`:'Choose a route in the list at the top.'}</div>
+  <div id="geo">${ride?`<b>${esc(ride.name)}</b><br>${ride.points} targets · ${ride.miles} mi<br>Park and return at ${esc(ride.parking||'your car')}`:drive?`<b>${esc(drive.name)}</b><br>${imported.stops.length} stops${only&&onlyHere?', only '+only.toLowerCase():' · '+imported.miles+' mi'}${drive.parts?.every(t=>t.hours)?'<br>Whole drive: '+drive.parts.reduce((n,t)=>n+t.keys.length,0)+' stops in '+drive.parts.length+' legs, about '+Math.round(drive.parts.reduce((n,t)=>n+t.hours,0))+' h. Most useful legs first.':''}`:'Choose a route in the list at the top.'}</div>
   ${ride?'<button id="guide_nearest" class="dark">Start from nearest stretch</button>':''}
   ${drive?'<button id="answersPage" class="dark">Mark answers at this stop</button>':''}
   ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div>':''}
