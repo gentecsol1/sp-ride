@@ -104,7 +104,7 @@ dialog h3{font-size:16px;margin:20px 0 8px}
 .embed #sheetTop{display:block;flex:none;padding-right:56px}#sheetTop small{letter-spacing:2px;font-weight:800;font-size:11px;color:#49636b}#sheetTop h2{margin:2px 0 0;font-size:22px;line-height:1.2}#sheetTop p{margin:4px 0 0;font-size:15px;color:#49636b}
 .embed #more{flex:1;min-height:0;margin:0 -20px;padding:4px 20px 20px;font-size:17px;color:#0b2428}.embed #sheetTop p{font-size:17px;font-weight:650;color:#0b2428}
 #chips2,#undo,#areasBtn{display:none}
-.embed #chips2:not([hidden]){display:flex;gap:5px;flex:none;margin:12px 0 8px}#chips2 button{flex:1;min-width:0;min-height:46px;padding:0;border-radius:12px;border:2px solid #9db5b2;background:#fff;color:#0b2428;font-size:18px;font-weight:800}#chips2 .fixed{background:#0b7a45;border-color:#0b7a45;color:#fff}#chips2 .not{background:#b3231a;border-color:#b3231a;color:#fff}#chips2 .unsure{background:#55606a;border-color:#55606a;color:#fff}#chips2 .photo{background:#5b3f8c;border-color:#5b3f8c;color:#fff}#chips2 [aria-current=true]{outline:4px solid #ffb000;outline-offset:1px}
+.embed #chips2:not([hidden]){display:flex;gap:5px;flex:none;margin:12px 0 8px}#chips2 button{flex:1;width:auto;margin:0;min-width:0;min-height:46px;padding:0;border-radius:12px;border:2px solid #9db5b2;background:#fff;color:#0b2428;font-size:18px;font-weight:800}#chips2 .fixed{background:#0b7a45;border-color:#0b7a45;color:#fff}#chips2 .not{background:#b3231a;border-color:#b3231a;color:#fff}#chips2 .unsure{background:#55606a;border-color:#55606a;color:#fff}#chips2 .photo{background:#5b3f8c;border-color:#5b3f8c;color:#fff}#chips2 [aria-current=true]{outline:4px solid #ffb000;outline-offset:1px}
 .area{display:flex;gap:8px;margin-top:10px}.area .go{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:76px;padding:10px;text-align:left;background:#f0f6f4;border:0;border-radius:14px;color:#0b2428}.area .go b{display:block;font-size:18px;letter-spacing:-.2px;line-height:1.2}.area .go small{display:block;margin-top:3px;font-size:15px;font-weight:500;color:#33494e}.area .dot{width:34px;height:34px;font-size:17px}
 .map{flex:none;min-height:46px;padding:0 14px;background:#fff;border:2px solid #1769d2;color:#0f56b3;border-radius:12px;font-size:16px;font-weight:750}.area .map{width:54px;padding:0}
 .here{display:flex;align-items:flex-start;gap:10px;margin-top:10px}.here>div{flex:1;min-width:0}.embed #more .here h3{margin:0;font-size:24px;line-height:1.15}.here p{margin:4px 0 0;font-size:16px;color:#33494e}
@@ -113,7 +113,8 @@ dialog h3{font-size:16px;margin:20px 0 8px}
 .card{margin-top:12px;padding:14px;background:#f0f6f4;border-radius:14px}.card .item{margin:0;font-size:15px;font-weight:650;color:#33494e}.card .problem{margin:4px 0 0;font-size:20px;line-height:1.28;font-weight:700}.card .fact{margin:6px 0 0;font-size:17px}.card .ans{margin-top:12px}
 .card.all{background:#fff;border:3px solid #103f43}.card.all .problem{margin:0}.card.all p{margin:4px 0 0;font-size:16px}
 .embed .ans button{min-height:58px;font-size:18px;border-width:2.5px;border-radius:13px}.embed .ans [aria-pressed=false]{background:#fff}
-.links{display:flex;gap:4px;margin:6px 0 -6px -8px}.links button,.link{min-height:46px;padding:0 8px;background:none;color:#0f56b3;font-size:16px;font-weight:700}.link{margin:8px 0 0 -8px}
+.links{display:flex;flex-wrap:wrap;gap:0 4px;margin:6px 0 -6px -8px}.links button,.link{min-height:46px;padding:0 8px;background:none;color:#0f56b3;font-size:16px;font-weight:700}.link{margin:8px 0 0 -8px}
+.snap{width:100%;min-height:58px;margin-top:12px;background:#5b3f8c;color:#fff;border-radius:13px;font-size:18px;font-weight:750}.shots{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.shot{width:92px;font-size:14px;line-height:1.25;font-weight:650;color:#33494e;text-align:center}.shot img,.shot i{display:grid;place-items:center;width:92px;height:92px;object-fit:cover;border-radius:12px;background:#d7e2df;font-style:normal;margin-bottom:4px}.shot .up{color:#0b6a3c}.shot .wait{color:#8a4b00}.shot button{width:100%;min-height:44px;padding:0;background:none;color:#b3231a;font-size:14px;font-weight:700}.photoSay{margin:10px 0 0!important;padding:10px 12px;border-radius:12px;background:#fff4d8;font-weight:650}
 .details{border-top:1px solid #c3d5d2;margin-top:6px;padding-top:4px}.details p{margin:8px 0 0;font-size:16px}
 .embed .meas{background:#fff;border-radius:12px}.call{background:#fff;border-radius:12px;padding:8px 12px!important;margin-top:10px!important;font-size:16px}.embed textarea{border:1px solid #9db5b2;border-radius:12px;font-size:17px}
 .embed #undo:not([hidden]){display:flex;align-items:center;gap:10px;flex:none;margin-top:10px;padding:4px 4px 4px 14px;background:#0b2428;color:#fff;border-radius:12px;font-size:16px;font-weight:650}#undo span{flex:1}#undo button{min-height:46px;background:#ffb000;color:#0b2428;font-weight:800}
@@ -156,10 +157,11 @@ const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(t
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}}}
 
 // ---- Marks. One entry per answer: key -> [value, time]. The newest entry wins when two devices meet.
-// a:ID = fixed | not | unsure | '' for a finding, r:ID = measurement, p:ID = '1' when photos were taken, n:STOP = note.
+// a:ID = fixed | not | unsure | '' for a finding, r:ID = measurement, p:ID = '1' when photos were taken, n:STOP = note,
+// g:ID-xxxxxxxx = the name of a photo added here ('' once removed).
 const MARKS=window.fieldData?.sample?'sp_drive_sample_v1':'sp_drive_marks_v1'
 let marks={}
-const good=(k,e)=>/^[arnp]:[\w-]{1,40}$/.test(k)&&Array.isArray(e)&&typeof e[0]==='string'&&e[0].length<=4000&&Number.isFinite(e[1])&&e[1]<Date.now()+864e5
+const good=(k,e)=>/^[arnpg]:[\w-]{1,40}$/.test(k)&&Array.isArray(e)&&typeof e[0]==='string'&&e[0].length<=4000&&Number.isFinite(e[1])&&e[1]<Date.now()+864e5
 function merge(from){
  let news=false
  if(from&&typeof from==='object')for(const [k,e] of Object.entries(from)){
@@ -485,6 +487,91 @@ addEventListener('storage',e=>{if(e.key===MARKS&&reread()&&map&&!typing())draw()
 document.addEventListener('visibilitychange',()=>{if(AKEY)sync();if(!document.hidden)refreshList()})
 setInterval(()=>{if(!document.hidden)refreshList()},300000)
 
+// ---- Photos. Each one is shrunk, kept on this phone, then uploaded encrypted, like the answers. Only the project's key opens it.
+const shots=new Map,hex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('')
+const shotDb=new Promise((ok,no)=>{const r=indexedDB.open('sp-photos',1);r.onupgradeneeded=()=>{r.result.createObjectStore('info',{keyPath:'id'});r.result.createObjectStore('file')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
+shotDb.catch(()=>{})
+const shotTx=async(mode,work)=>{const t=(await shotDb).transaction(['info','file'],mode),q=work(t.objectStore('info'),t.objectStore('file'));return new Promise((ok,no)=>{t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error)})}
+let photoSay='',sending=false,photoWait=0,photoTry=0
+const waiting=()=>[...shots.values()].filter(x=>!x.sent)
+const tellWaiting=()=>{if(embed)parent.photosWaiting?.(waiting().length)}
+async function shrink(file){
+ let img
+ try{img=await createImageBitmap(file,{imageOrientation:'from-image'})}
+ catch{const url=URL.createObjectURL(file);img=new Image;img.src=url;try{await img.decode()}finally{URL.revokeObjectURL(url)}}
+ const w=img.width,h=img.height,draw=max=>{const k=Math.min(1,max/Math.max(w,h)),c=el('canvas',{width:Math.round(w*k),height:Math.round(h*k)});c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
+ const big=draw(1600),blob=await new Promise(done=>big.toBlob(done,'image/jpeg',.75)),thumb=draw(200).toDataURL('image/jpeg',.6)
+ img.close?.();big.width=0
+ if(!blob)throw Error('image')
+ return {bytes:await blob.arrayBuffer(),thumb}
+}
+const stamp=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+z(d.getSeconds())}
+// A photo is named by finding number and the time it was taken. A photo of a whole place belongs to every finding there.
+async function addPhotos(s,list,files){
+ photoSay='Saving '+(files.length>1?files.length+' photos…':'photo…');draw()
+ let failed=0
+ for(const file of files){
+  try{
+   const {bytes,thumb}=await shrink(file),id=hex(8),now=Date.now(),at=file.lastModified>0&&file.lastModified<=now?file.lastModified:now
+   const info={id,findings:list.map(i=>i.id),name:list[0].id+'_'+stamp(at)+'_'+id,taken:new Date(at).toISOString(),thumb,added:now,sent:false}
+   await shotTx('readwrite',(a,b)=>{a.put(info);b.put(bytes,id)})
+   shots.set(id,info)
+   for(const i of list){put('g:'+i.id+'-'+id.slice(0,8),info.name);if(pics(i))put('p:'+i.id,'1')}
+  }catch{failed++}
+ }
+ photoSay=failed?(failed>1?failed+' photos weren’t':'The photo wasn’t')+' saved. Use the Camera app, then add it from your library.':''
+ here(s);keep();draw();tellWaiting();sendPhotos()
+}
+const picker=el('input',{type:'file',accept:'image/*',multiple:true,hidden:true});document.body.append(picker)
+const photoButton=(s,list,cls,text)=>el('button',{className:cls,textContent:text,onclick:()=>{picker.value='';picker.onchange=()=>{const f=[...picker.files];if(f.length)addPhotos(s,list,f)};picker.click()}})
+const photosOf=id=>Object.keys(marks).filter(k=>k.startsWith('g:'+id+'-')&&val(k)).map(val).sort()
+function removePhoto(s,name){
+ const id=name.split('_')[2],info=shots.get(id),keys=Object.keys(marks).filter(k=>k[0]==='g'&&val(k)===name)
+ for(const k of keys){put(k,'');const f=k.slice(2).split('-')[0];if(!photosOf(f).length&&val('p:'+f))put('p:'+f,'')}
+ if(info){shots.delete(id);shotTx('readwrite',(a,b)=>{a.delete(id);b.delete(id)}).catch(()=>{})}
+ here(s);keep();draw();tellWaiting()
+}
+function photoStrip(s,list){
+ const names=[...new Set(list.flatMap(i=>photosOf(i.id)))];if(!names.length)return []
+ return [el('div',{className:'shots'},...names.map(name=>{
+  const info=shots.get(name.split('_')[2]),k='x'+name,sure=shown.has(k),up=!info||info.sent
+  return el('div',{className:'shot'},info?.thumb?el('img',{src:info.thumb,alt:'Photo for finding '+name.split('_')[0]}):el('i',{textContent:'Photo'}),el('span',{className:up?'up':'wait',textContent:up?'Uploaded ✓':'Waiting to upload'}),el('button',{textContent:sure?'Tap to confirm':'Remove',onclick:()=>{if(sure){shown.delete(k);removePhoto(s,name)}else{shown.add(k);draw()}}}))
+ }))]
+}
+const PHOTOS=API.replace(/marks$/,'photos')
+// Sends one at a time. A photo leaves the phone's queue only once GitHub has confirmed it.
+const sendPhotos=()=>navigator.locks?navigator.locks.request('sp_photos',{ifAvailable:true},l=>l&&sendAll()):sendAll()
+async function sendAll(){
+ clearTimeout(photoWait)
+ if(!AKEY||sending||!waiting().length)return
+ const tok=token();if(!tok){photoSay='Photos are saved on this phone. To upload them, save the sync token in Ride tools.';return}
+ if(!navigator.onLine){photoWait=setTimeout(sendPhotos,30000);return}
+ sending=true;let ok=true
+ try{
+  for(const info of waiting().sort((a,b)=>a.added-b.added)){
+   const bytes=await shotTx('readonly',(a,b)=>b.get(info.id));if(!bytes)continue
+   const {thumb,sent,...about}=info,head=new TextEncoder().encode(JSON.stringify({v:1,...about})),plain=new Uint8Array(4+head.length+bytes.byteLength)
+   new DataView(plain.buffer).setUint32(0,head.length);plain.set(head,4);plain.set(new Uint8Array(bytes),4+head.length)
+   const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},AKEY,plain)),all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12)
+   let b='';for(let i=0;i<all.length;i+=0x8000)b+=String.fromCharCode(...all.subarray(i,i+0x8000))
+   const stop=new AbortController,t=setTimeout(()=>stop.abort(),120000)
+   let r;try{r=await fetch(PHOTOS+'/'+info.id+'.bin',{method:'PUT',signal:stop.signal,headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},body:JSON.stringify({message:'update',content:btoa(b)})})}finally{clearTimeout(t)}
+   // 422 here means the file is already there: an earlier try arrived, but its answer didn't.
+   if(!r.ok&&r.status!==422){if(r.status===401||r.status===403||r.status===404)photoSay='Photos are saved here but the upload was refused. Check the sync token in Ride tools.';throw Error(r.status)}
+   if(!shots.has(info.id))continue
+   info.sent=true;photoSay='';photoTry=0;await shotTx('readwrite',(a,b)=>{a.put(info);b.delete(info.id)});tellWaiting();if(!typing())draw()
+  }
+ }catch{ok=false}
+ sending=false
+ if(waiting().length)photoWait=setTimeout(sendPhotos,ok?500:Math.min(300000,5000*2**photoTry++))
+}
+async function loadPhotos(){
+ try{for(const x of await shotTx('readonly',a=>a.getAll()))if(!shots.has(x.id))shots.set(x.id,x)}catch{}
+ tellWaiting();sendPhotos()
+}
+addEventListener('online',()=>{photoTry=0;sendPhotos()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){photoTry=0;sendPhotos()}})
+
 // ---- The ride map's sheet. It lists the areas of a stop (each pole or spot), then shows one area at a time.
 let area=null,undo=null
 // A plain name for each area: two poles on one corner are told apart by where they stand.
@@ -531,7 +618,7 @@ function finding(s,k,i,checked){
  if(ask)f.append(measureBox(i))
  f.append(answers(el('div',{className:'ans'}),val('a:'+i.id),v=>setMarks(s,'a:',[i],v)))
  const extra=[!checked&&i.check&&['How to check: ',i.check],i.fix&&['Fixed if: ',i.fix],i.why&&['Why it’s still open: ',i.why]].filter(Boolean),size=!ask&&measured(i)
- f.append(el('div',{className:'links'},...(extra.length||size?[toggle('m'+i.id,size?'Add a reading':'Details',more)]:[]),el('button',{textContent:'Show on map',onclick:()=>onMap(s,k)})))
+ f.append(el('div',{className:'links'},...(extra.length||size?[toggle('m'+i.id,size?'Add a reading':'Details',more)]:[]),el('button',{textContent:'Show on map',onclick:()=>onMap(s,k)}),...(pics(i)?[]:[photoButton(s,[i],'','Add photo')])),...(pics(i)?[]:photoStrip(s,[i])))
  if(more)f.append(el('div',{className:'details'},...extra.map(([a,b])=>el('p',{},el('b',{textContent:a}),b)),...(size?[measureBox(i)]:[])))
  return f
 }
@@ -575,10 +662,11 @@ function sheet(s){
   }
   const pic=x.items.filter(pics)
   if(pic.length){
-   const taken=pic.every(i=>val('p:'+i.id)),b=el('button',{className:'photo',textContent:taken?'Photo taken ✓':'Photo taken',onclick:()=>setMarks(s,'p:',pic,taken?'':'1')});b.setAttribute('aria-pressed',taken)
-   box.append(el('div',{className:'card'},el('p',{className:'problem',textContent:'Can’t tell? Take a photo'}),el('p',{textContent:'Use your phone’s Camera app with location on.'}),...[...new Set(pic.map(i=>i.check).filter(Boolean))].map(t=>el('p',{textContent:t[0].toUpperCase()+t.slice(1)+'.'})),b))
+   const taken=pic.every(i=>val('p:'+i.id)),mine=pic.some(i=>photosOf(i.id).length),b=el('button',{className:'link',textContent:taken?'Photo noted ✓ (tap to undo)':'I used the Camera app instead',onclick:()=>setMarks(s,'p:',pic,taken?'':'1')})
+   box.append(el('div',{className:'card'},el('p',{className:'problem',textContent:'Can’t tell? Take a photo'}),...[...new Set(pic.map(i=>i.check).filter(Boolean))].map(t=>el('p',{textContent:t[0].toUpperCase()+t.slice(1)+'.'})),...photoStrip(s,pic),photoButton(s,pic,'snap',mine?'Add another photo':'Add photo'),...(mine?[]:[b])))
   }
  }
+ if(photoSay)box.append(el('p',{className:'photoSay',role:'status',textContent:photoSay}))
  box.append(noteBox(s));box.scrollTop=top
  $('undo').hidden=!undo;$('undo').firstChild.textContent=undo?.text||''
  $('undo').lastChild.onclick=()=>{for(const [k,v] of undo.was)put(k,v);undo=null;keep();draw()}
@@ -660,16 +748,17 @@ $('copy').onclick=async()=>{
  try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied'}catch{$('out').select();$('copy').textContent='Select the text below to copy'}
 }
 // Every answer by finding number, including findings that have since left the list. answers.py writes the same shape.
+const fileName=n=>n.slice(0,-12)+'.jpg'
 function exportAnswers(){
  const rows=new Map,add=(i,key)=>{if(!rows.has(i.id))rows.set(i.id,{i,keys:[]});rows.get(i.id).keys.push(key)}
  for(const s of D.stops)for(const i of items(s))add(i,s.key)
  for(const p of D.past||[])add(p,p.key)
- for(const k in marks){const m=/^([arnp]):(?:P-)?(\d+)$/.exec(k);if(m&&marks[k][0]&&(k[0]==='n')===k.includes('P-')){if(!rows.has(m[2]))rows.set(m[2],{i:{id:m[2],item:null,seen:null},keys:[]});if(k[0]==='n')rows.get(m[2]).keys.push('P-'+m[2])}}
+ for(const k in marks){const m=/^([arnpg]):(?:P-)?(\d+)(?:-[0-9a-f]{8})?$/.exec(k);if(m&&marks[k][0]&&(k[0]==='n')===k.includes('P-')){if(!rows.has(m[2]))rows.set(m[2],{i:{id:m[2],item:null,seen:null},keys:[]});if(k[0]==='n')rows.get(m[2]).keys.push('P-'+m[2])}}
  const out=[]
  for(const [id,{i,keys}] of rows){
   const a=marks['a:'+id],m=marks['r:'+id],pic=marks['p:'+id],read=m?.[0]
-  const said=keys.some(k=>k.startsWith('P-')&&val('n:'+k).trim());if(!a&&!read&&!pic&&!said||!/^\d+$/.test(id))continue
-  out.push({finding:+id,status:{fixed:'fixed',not:'not_fixed',unsure:'cant_tell'}[a?.[0]]||null,photo_taken:!!pic?.[0],reading:read?+read:null,unit:read?measured(i)?.unit||null:null,original:i.seen,stop_note:keys.map(k=>val('n:'+k).trim()).filter(Boolean).join(' / '),answered_at:new Date(Math.max(a?.[1]||0,m?.[1]||0,pic?.[1]||0,...keys.map(k=>marks['n:'+k]?.[1]||0))).toISOString(),item:i.item})
+  const said=keys.some(k=>k.startsWith('P-')&&val('n:'+k).trim());const photos=photosOf(id).map(fileName);if(!a&&!read&&!pic&&!said&&!photos.length||!/^\d+$/.test(id))continue
+  out.push({finding:+id,status:{fixed:'fixed',not:'not_fixed',unsure:'cant_tell'}[a?.[0]]||null,photo_taken:!!pic?.[0]||photos.length>0,photos,reading:read?+read:null,unit:read?measured(i)?.unit||null:null,original:i.seen,stop_note:keys.map(k=>val('n:'+k).trim()).filter(Boolean).join(' / '),answered_at:new Date(Math.max(a?.[1]||0,m?.[1]||0,pic?.[1]||0,...Object.keys(marks).filter(k=>k.startsWith('g:'+id+'-')).map(k=>marks[k][1]),...keys.map(k=>marks['n:'+k]?.[1]||0))).toISOString(),item:i.item})
  }
  return {format:'santa-paula-field-answers',version:1,answers:out.sort((a,b)=>a.finding-b.finding)}
 }
@@ -743,6 +832,8 @@ load().then(()=>{
   const w=parent.answersWant;if(w)w.place?showPlace(w.place):showStop(w.route,w.key)
  }
 if(AKEY)sync()
+if(embed)window.sendPhotos=()=>{photoTry=0;sendPhotos()}
+loadPhotos()
 }).catch(e=>{
  $('load').replaceChildren(el('span',{textContent:e.message==='key'?'Open your private ride link on this phone once, then come back here.':'Couldn’t load the stops. Check your signal and try again.'}),el('a',{className:'b',href:e.message==='key'?'./':location.href,textContent:e.message==='key'?'Open the ride app':'Try again'}))
 })
