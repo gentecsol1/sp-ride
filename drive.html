@@ -102,7 +102,22 @@ dialog h3{font-size:16px;margin:20px 0 8px}
 .embed,.embed body{background:#fff}.embed #map,.embed #top,.embed #loc{visibility:hidden}.embed #grab,.embed #head,.embed #go,.embed #toast,.embed .two{display:none}#sheetTop{display:none}
 .embed #sheet{inset:0;max-width:none;max-height:none;height:100%;border-radius:0;box-shadow:none;padding:20px 20px 16px;box-sizing:border-box}
 .embed #sheetTop{display:block;flex:none;padding-right:56px}#sheetTop small{letter-spacing:2px;font-weight:800;font-size:11px;color:#49636b}#sheetTop h2{margin:2px 0 0;font-size:22px;line-height:1.2}#sheetTop p{margin:4px 0 0;font-size:15px;color:#49636b}
-.embed #more{flex:1;min-height:0}.embed .spot{border-top:0;background:#f0f6f4;border-radius:14px;padding:12px;margin-top:10px}.embed .find{border-color:#d7e2df}.embed .spot .ans button:not([aria-pressed=true]){background:#fff}.embed .meas{background:#fff}.embed #more>h3{font-size:15px}.call{background:#e6eeeb;border-radius:12px;padding:8px 12px!important;margin-top:10px!important;font-size:15px}.embed .call{background:#fff}.embed textarea{border:1px solid #c3d5d2;border-radius:12px}
+.embed #more{flex:1;min-height:0;margin:0 -20px;padding:4px 20px 20px;font-size:17px;color:#0b2428}.embed #sheetTop p{font-size:17px;font-weight:650;color:#0b2428}
+#chips2,#undo,#areasBtn{display:none}
+.embed #chips2:not([hidden]){display:flex;gap:5px;flex:none;margin:12px 0 8px}#chips2 button{flex:1;min-width:0;min-height:46px;padding:0;border-radius:12px;border:2px solid #9db5b2;background:#fff;color:#0b2428;font-size:18px;font-weight:800}#chips2 .fixed{background:#0b7a45;border-color:#0b7a45;color:#fff}#chips2 .not{background:#b3231a;border-color:#b3231a;color:#fff}#chips2 .unsure{background:#55606a;border-color:#55606a;color:#fff}#chips2 .photo{background:#5b3f8c;border-color:#5b3f8c;color:#fff}#chips2 [aria-current=true]{outline:4px solid #ffb000;outline-offset:1px}
+.area{display:flex;gap:8px;margin-top:10px}.area .go{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:76px;padding:10px;text-align:left;background:#f0f6f4;border:0;border-radius:14px;color:#0b2428}.area .go b{display:block;font-size:18px;letter-spacing:-.2px;line-height:1.2}.area .go small{display:block;margin-top:3px;font-size:15px;font-weight:500;color:#33494e}.area .dot{width:34px;height:34px;font-size:17px}
+.map{flex:none;min-height:46px;padding:0 14px;background:#fff;border:2px solid #1769d2;color:#0f56b3;border-radius:12px;font-size:16px;font-weight:750}.area .map{width:54px;padding:0}
+.here{display:flex;align-items:flex-start;gap:10px;margin-top:10px}.here>div{flex:1;min-width:0}.embed #more .here h3{margin:0;font-size:24px;line-height:1.15}.here p{margin:4px 0 0;font-size:16px;color:#33494e}
+.tip{margin:12px 0 0;padding:10px 12px;background:#fff4d8;border-radius:12px;font-size:16px}
+.embed #more .sect{margin:20px 0 0;font-size:18px}.head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}.embed #more .head .sect,.head .link{margin:0}.head .link{flex:none}
+.card{margin-top:12px;padding:14px;background:#f0f6f4;border-radius:14px}.card .item{margin:0;font-size:15px;font-weight:650;color:#33494e}.card .problem{margin:4px 0 0;font-size:20px;line-height:1.28;font-weight:700}.card .fact{margin:6px 0 0;font-size:17px}.card .ans{margin-top:12px}
+.card.all{background:#fff;border:3px solid #103f43}.card.all .problem{margin:0}.card.all p{margin:4px 0 0;font-size:16px}
+.embed .ans button{min-height:58px;font-size:18px;border-width:2.5px;border-radius:13px}.embed .ans [aria-pressed=false]{background:#fff}
+.links{display:flex;gap:4px;margin:6px 0 -6px -8px}.links button,.link{min-height:46px;padding:0 8px;background:none;color:#0f56b3;font-size:16px;font-weight:700}.link{margin:8px 0 0 -8px}
+.details{border-top:1px solid #c3d5d2;margin-top:6px;padding-top:4px}.details p{margin:8px 0 0;font-size:16px}
+.embed .meas{background:#fff;border-radius:12px}.call{background:#fff;border-radius:12px;padding:8px 12px!important;margin-top:10px!important;font-size:16px}.embed textarea{border:1px solid #9db5b2;border-radius:12px;font-size:17px}
+.embed #undo:not([hidden]){display:flex;align-items:center;gap:10px;flex:none;margin-top:10px;padding:4px 4px 4px 14px;background:#0b2428;color:#fff;border-radius:12px;font-size:16px;font-weight:650}#undo span{flex:1}#undo button{min-height:46px;background:#ffb000;color:#0b2428;font-weight:800}
+.embed #areasBtn:not([hidden]){display:block;flex:none;background:#eaf2f1;color:#103f43;font-weight:750;min-height:58px}.embed #do{font-size:18px}
 button.photo{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f8c;border:2px solid #5b3f8c;border-radius:12px;font:inherit;font-weight:700}button.photo[aria-pressed=true],.dot.photo,.pin.photo b{background:#5b3f8c;color:#fff}
 </style>
 </head>
@@ -113,11 +128,13 @@ button.photo{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f
 <button id="loc" aria-label="Show my location"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
 <section id="sheet" aria-label="Current stop">
  <div id="sheetTop"><small id="stopNo"></small><h2 id="stopName"></h2><p id="stopWhat"></p></div>
+ <div id="chips2" role="group" aria-label="Areas at this stop" hidden></div>
  <button id="grab" aria-label="Show or hide details"><i></i></button>
  <button id="head"><img id="thumb" alt="" hidden><span><strong id="st"></strong><em id="wh"></em><small id="ds"></small></span></button>
  <div id="more" hidden></div>
  <div id="go"><a id="drive" class="b" target="_blank" rel="noopener noreferrer"></a><button id="noteBtn"></button></div>
- <div id="acts"><div class="ans" id="one"></div><button id="do"></button></div>
+ <div id="undo" role="status" hidden><span></span><button>Undo</button></div>
+ <div id="acts"><button id="areasBtn" hidden>All areas</button><div class="ans" id="one"></div><button id="do"></button></div>
 </section>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 <dialog id="list" aria-label="Stops"><div><header><h2>Stops</h2><button data-close>Close</button></header>
@@ -207,7 +224,11 @@ function settle(){
   if(next)cur[j]=next.key;else delete cur[j]
  }
 }
-function setup(){JOBS=Object.fromEntries(D.drives.map(d=>[d.id,d.name]));if(!JOBS[job])job=D.drives[0].id}
+function setup(){
+ // In the sheet, poles go in order around the corners, so neighbours are next to each other in the list.
+ const turn=x=>x.pole?1+['NE','SE','SW','NW'].indexOf(x.where.slice(0,2)):0
+ if(embed)for(const s of D.stops)s.spots.sort((a,b)=>turn(a)-turn(b))
+ JOBS=Object.fromEntries(D.drives.map(d=>[d.id,d.name]));if(!JOBS[job])job=D.drives[0].id}
 let checked=0
 async function refreshList(){
  if(!AKEY||!map||!navigator.onLine||Date.now()-checked<120000||embed&&parent.answersOpen())return
@@ -276,8 +297,7 @@ function openPoint(s,i){
 }
 function draw(){
  const all=jobStops(job),s=current(),st=state(s)
- if(embed){open=true;const asked=embed&&parent.answersWant
-  $('stopNo').textContent=extra?'ALL POINTS':asked?.label&&asked.key===s.key?asked.label:'STOP '+s.n+' OF '+all.length;$('stopName').textContent=s.name;$('stopWhat').textContent=extra?items(s).length+(items(s).length>1?' findings here':' finding here'):what(s)}
+ if(embed)return sheet(s)
  if(!open||point?.key!==s.key||!s.spots[point.i])point=null
  const n=v=>all.reduce((t,x)=>t+items(x).filter(i=>val('a:'+i.id)===v).length,0),togo=all.filter(x=>state(x)==='todo').length
  const tally=n('not')?n('not')+' not fixed':''
@@ -293,10 +313,10 @@ function draw(){
  $('drive').href='https://maps.apple.com/?daddr='+s.p.join(',')+'&dirflg='+(scooter?'w':'d')
  $('go').hidden=open;$('drive').hidden=st!=='todo'
  // One finding: answer it right here. Several: each gets its own answer in the details.
- const a=items(s),single=a.length===1&&!pics(a[0])&&!embed
+ const a=items(s),single=a.length===1&&!pics(a[0])
  $('one').hidden=!single;$('do').hidden=single
  if(single)answers($('one'),val('a:'+a[0].id),v=>answer(s,v))
- else $('do').textContent=embed?(left(s)?'Done for now · '+left(s)+' left':'Done'):point?'Back to map':open?(left(s)?left(s)+' left here · Next stop':'Next stop'):left(s)===a.length?'Check '+a.length+(a.length>1?' findings':' finding'):left(s)?'Finish '+left(s)+' of '+a.length+' findings':'Change answers'
+ else $('do').textContent=point?'Back to map':open?(left(s)?left(s)+' left here · Next stop':'Next stop'):left(s)===a.length?'Check '+a.length+(a.length>1?' findings':' finding'):left(s)?'Finish '+left(s)+' of '+a.length+' findings':'Change answers'
  noteState(s)
  $('more').hidden=!open;if(open)details(s)
  $('grab').setAttribute('aria-expanded',open)
@@ -345,7 +365,7 @@ function details(s){
  const box=$('more'),top=box.dataset.key===id?box.scrollTop:0
  box.dataset.key=id;box.replaceChildren()
  if(point)box.append(el('button',{className:'whole',textContent:'Show all '+s.spots.length+' points at this stop',onclick:()=>{point=null;draw()}}))
- const notes=new Set,many=items(s).length>1||embed
+ const notes=new Set,many=items(s).length>1
  if(found.length>1&&!list.some(x=>x.pole)&&!found.some(pics)){
   const a=found,v=val('a:'+a[0].id),same=a.every(i=>val('a:'+i.id)===v)?v:''
   box.append(el('h3',{textContent:'Same answer for all '+a.length}),answers(el('div',{className:'ans'}),same,v=>{for(const i of a)put('a:'+i.id,v);here(s);keep();draw()}))
@@ -465,9 +485,110 @@ addEventListener('storage',e=>{if(e.key===MARKS&&reread()&&map&&!typing())draw()
 document.addEventListener('visibilitychange',()=>{if(AKEY)sync();if(!document.hidden)refreshList()})
 setInterval(()=>{if(!document.hidden)refreshList()},300000)
 
+// ---- The ride map's sheet. It lists the areas of a stop (each pole or spot), then shows one area at a time.
+let area=null,undo=null
+// A plain name for each area: two poles on one corner are told apart by where they stand.
+function areaNames(s){
+ const like=x=>x.pole?'p'+x.where.split(',')[0]:'s'+x.street+'/'+x.side,cap=t=>t.replace(/^./,c=>c.toUpperCase())
+ return s.spots.map(x=>{
+  const same=s.spots.filter(y=>like(y)===like(x)),road=x.street+(x.side?', '+x.side+' side':''),k=same.indexOf(x)+1
+  let name=x.pole?x.where.split(',')[0]||'Signal pole':cap(road)
+  if(same.length===2&&x.pole&&feet(...same.map(y=>y.p))>=10){
+   const o=same.find(y=>y!==x),dy=x.p[0]-o.p[0],dx=(x.p[1]-o.p[1])*Math.cos(x.p[0]*Math.PI/180)
+   name+=', '+(Math.abs(dy)>Math.abs(dx)?dy>0?'north':'south':dx>0?'east':'west')+' pole'
+  }else if(same.length>1)name+=', '+(x.pole?'pole ':'spot ')+k+' of '+same.length
+  return {name,sub:x.pole?road:x.items[0].item+(x.items.length>1?' + '+(x.items.length-1)+' more':'')}
+ })
+}
+const leftIn=x=>x.items.filter(i=>!result(i)).length
+function tally(list){
+ const n=list.filter(i=>!result(i)).length;if(n)return n+(n<list.length?' of '+list.length+' left':' to check')
+ return 'Done · '+[['fixed','fixed'],['not','not fixed'],['unsure','can’t tell'],['photo','photo taken']].map(([v,t])=>[list.filter(i=>result(i)===v).length,t]).filter(a=>a[0]).map(a=>a.join(' ')).join(', ')
+}
+function setMarks(s,kind,list,v){
+ undo={text:kind==='p:'?v?'Photo noted':'Photo mark removed':v?(list.length>1?list.length+' findings':list[0].item)+': '+ANSWERS[v]:'Answer cleared',was:list.map(i=>[kind+i.id,val(kind+i.id)])}
+ for(const i of list)put(kind+i.id,v)
+ here(s);keep();draw()
+}
+const goArea=i=>{area=i;$('more').dataset.key='';draw()}
+function onMap(s,i){
+ const names=areaNames(s)
+ document.activeElement?.blur()
+ parent.showAreas(s.spots.map((x,k)=>({p:x.p,...names[k],left:tally(x.items),state:stateOf(x.items)})),i)
+}
+const same=list=>{const v=val('a:'+list[0].id);return list.every(i=>val('a:'+i.id)===v)?v:''}
+const toggle=(k,label,open)=>{const b=el('button',{textContent:open?'Hide':label,onclick:()=>{if(shown.has(k))shown.delete(k);else shown.add(k);draw()}});b.setAttribute('aria-expanded',open);return b}
+function markAll(s,list){
+ const given=list.filter(i=>val('a:'+i.id)).length,one=same(list)
+ return el('div',{className:'card all'},el('p',{className:'problem',textContent:'Mark all '+list.length+' at once'}),
+  ...(given&&!one?[el('p',{},el('b',{textContent:'Replaces '+given+(given>1?' answers':' answer')+' already given.'}))]:[]),answers(el('div',{className:'ans'}),one,v=>setMarks(s,'a:',list,v)),el('p',{style:'margin-top:10px',textContent:list.map(i=>i.item).join(', ')}))
+}
+function finding(s,k,i,checked){
+ const more=shown.has('m'+i.id),ask=wants(i),f=el('div',{className:'card find'},el('p',{className:'item',textContent:i.item+(/^\d+$/.test(i.id)?' · #'+i.id:'')}),el('p',{className:'problem',textContent:i.found}))
+ const facts=[!/^not found$/i.test(i.seen||'')&&i.seen&&'Recorded: '+i.seen,i.want&&!/^see rec/i.test(i.want)&&'Limit: '+i.want].filter(Boolean)
+ for(const t of facts)f.append(el('p',{className:'fact',textContent:t}))
+ if(i.call)f.append(el('p',{className:'call'},el('b',{textContent:i.early?'Earlier footage review: ':'Footage review: '}),i.call))
+ if(ask)f.append(measureBox(i))
+ f.append(answers(el('div',{className:'ans'}),val('a:'+i.id),v=>setMarks(s,'a:',[i],v)))
+ const extra=[!checked&&i.check&&['How to check: ',i.check],i.fix&&['Fixed if: ',i.fix],i.why&&['Why it’s still open: ',i.why]].filter(Boolean),size=!ask&&measured(i)
+ f.append(el('div',{className:'links'},...(extra.length||size?[toggle('m'+i.id,size?'Add a reading':'Details',more)]:[]),el('button',{textContent:'Show on map',onclick:()=>onMap(s,k)})))
+ if(more)f.append(el('div',{className:'details'},...extra.map(([a,b])=>el('p',{},el('b',{textContent:a}),b)),...(size?[measureBox(i)]:[])))
+ return f
+}
+function noteBox(s){
+ const k='n'+s.key,has=!!val('n:'+s.key).trim()
+ if(!has&&!shown.has(k))return el('button',{className:'link',textContent:'Add a note for this stop',onclick:()=>{shown.add(k);draw();$('note').focus()}})
+ shown.add(k)
+ const note=el('textarea',{id:'note',maxLength:4000,value:val('n:'+s.key),placeholder:'Access problem, what you saw, anything to remember'})
+ note.oninput=()=>{put('n:'+s.key,note.value);keep()}
+ return el('div',{},el('h3',{className:'sect'},el('label',{htmlFor:'note',textContent:'Note for this stop'})),note)
+}
+function sheet(s){
+ open=true
+ const list=s.spots,names=areaNames(s),n=left(s),asked=parent.answersWant
+ if(list.length===1)area=0;else if(!list[area])area=null
+ const badge=(x,i)=>({fixed:'✓',not:'✕',unsure:'?',photo:'●'}[stateOf(x.items)]||i+1)
+ $('stopNo').textContent=extra?'ALL POINTS':asked?.label&&asked.key===s.key?asked.label:'STOP '+s.n
+ $('stopName').textContent=s.name;$('stopWhat').textContent=n?n+' of '+items(s).length+' left to check':'All answered ✓'
+ $('chips2').hidden=list.length<2||area==null
+ $('chips2').replaceChildren(...list.map((x,i)=>{const b=el('button',{className:stateOf(x.items),textContent:i+1,onclick:()=>goArea(i)});b.setAttribute('aria-label',names[i].name+', '+tally(x.items));b.setAttribute('aria-current',i===area);return b}))
+ const box=$('more'),id=s.key+'/'+area,top=box.dataset.key===id?box.scrollTop:0
+ box.hidden=false;box.dataset.key=id;box.replaceChildren()
+ if(area==null){
+  box.append(el('h3',{className:'sect',textContent:list.length+' areas at this stop'}))
+  list.forEach((x,i)=>{const map=el('button',{className:'map',textContent:'Map',onclick:()=>onMap(s,i)});map.setAttribute('aria-label','Show '+names[i].name+' on the map')
+   box.append(el('div',{className:'area'},el('button',{className:'go',onclick:()=>goArea(i)},el('span',{className:'dot '+stateOf(x.items),textContent:badge(x,i)}),el('span',{},el('b',{textContent:names[i].name}),el('small',{textContent:tally(x.items)}),el('small',{textContent:names[i].sub}))),map))})
+ }else{
+  const x=list[area]
+  box.append(el('div',{className:'here'},el('div',{},el('h3',{textContent:(list.length>1?area+1+' · ':'')+names[area].name}),el('p',{textContent:x.pole?names[area].sub+' · '+tally(x.items):tally(x.items)})),el('button',{className:'map',textContent:'Show on map',onclick:()=>onMap(s,area)})))
+  if(x.note)box.append(el('p',{className:'tip',textContent:x.note}))
+  const groups=x.pole?[['Button, sound and signs',x.items.filter(i=>!i.ground)],['Ground space and button position',x.items.filter(i=>i.ground)]].filter(g=>g[1].length):[['',x.items]]
+  for(const [title,a] of groups){
+   const how=[...new Set(a.map(i=>i.check).filter(Boolean))],k='h'+a[0].id,shared=x.pole&&a.length>1&&how.length>0
+   const head=el('div',{className:'head'},el('h3',{className:'sect',textContent:title}));if(title)box.append(head)
+   if(shared){const b=toggle(k,'How to check',shown.has(k));b.className='link';head.append(b);if(shown.has(k))box.append(el('p',{className:'tip',style:'margin-top:0',textContent:how.join(' ')}))}
+   if(a.length>1)box.append(markAll(s,a))
+   for(const i of a)box.append(finding(s,area,i,shared||pics(i)))
+  }
+  const pic=x.items.filter(pics)
+  if(pic.length){
+   const taken=pic.every(i=>val('p:'+i.id)),b=el('button',{className:'photo',textContent:taken?'Photo taken ✓':'Photo taken',onclick:()=>setMarks(s,'p:',pic,taken?'':'1')});b.setAttribute('aria-pressed',taken)
+   box.append(el('div',{className:'card'},el('p',{className:'problem',textContent:'Can’t tell? Take a photo'}),el('p',{textContent:'Use your phone’s Camera app with location on.'}),...[...new Set(pic.map(i=>i.check).filter(Boolean))].map(t=>el('p',{textContent:t[0].toUpperCase()+t.slice(1)+'.'})),b))
+  }
+ }
+ box.append(noteBox(s));box.scrollTop=top
+ $('undo').hidden=!undo;$('undo').firstChild.textContent=undo?.text||''
+ $('undo').lastChild.onclick=()=>{for(const [k,v] of undo.was)put(k,v);undo=null;keep();draw()}
+ // The big button goes to the next area with something left, then back to the map.
+ const from=area??-1,next=list.map((x,i)=>i).filter(i=>i!==area&&leftIn(list[i])).sort((a,b)=>(a<from)-(b<from)||a-b)[0]
+ $('areasBtn').hidden=list.length<2||area==null;$('areasBtn').onclick=()=>goArea(null)
+ $('one').hidden=true;$('do').hidden=false
+ $('do').textContent=next!=null?(area==null?'Start with area ':'Next: area ')+(next+1):n?'Close · '+n+' left':'Done · back to map'
+ $('do').onclick=()=>next!=null?goArea(next):parent.closeAnswers()
+}
+
 // ---- Controls
 $('do').onclick=()=>{
- if(embed)return parent.closeAnswers()
  const s=current()
  if(!open)return reveal(true)
  if(point)return reveal(false)
@@ -601,14 +722,19 @@ load().then(()=>{
  if(embed){
   window.showStop=(route,key)=>{
    const s=D.stops.find(s=>s.key===key);if(!s)return false
-   reread();document.activeElement?.blur();shown.clear();point=null;extra=null;job=route;cur[job]=key;$('more').dataset.key='';place();draw();return true
+   const again=!extra&&$('more').dataset.key.startsWith(key+'/')
+   reread();document.activeElement?.blur();point=null;extra=null;undo=null;job=route;cur[job]=key
+   // The same stop opens where it was left.
+   if(!again){shown.clear();area=null;$('more').dataset.key=''}
+   place();draw();return true
   }
   // Findings that are also on a drive keep that drive's instructions.
   window.showPlace=s=>{
    const known=new Map(D.stops.flatMap(items).map(i=>[i.id,i]))
    for(const x of s.spots)x.items=x.items.map(i=>known.has(i.id)?{...known.get(i.id),call:i.call,early:i.early}:i)
-   reread();document.activeElement?.blur();shown.clear();point=null;extra=s;$('more').dataset.key='';draw();return true
+   reread();document.activeElement?.blur();shown.clear();point=null;extra=s;area=undo=null;$('more').dataset.key='';draw();return true
   }
+  window.goArea=goArea
   window.sendAnswers=()=>syncSoon(300)
   const w=parent.answersWant;if(w)w.place?showPlace(w.place):showStop(w.route,w.key)
  }
