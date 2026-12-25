@@ -1147,7 +1147,11 @@ function nameRides(rides){
 // Field-check drives. Stops come from drive.html's encrypted list, and a stop is done once all its findings are answered there.
 let drivePack=null
 const menuValue=()=>imported?.drive?'drive:'+imported.drive.id:imported?.id||(imported?'gpx':String(cur))
-const driveStops=d=>drivePack.stops.filter(s=>s.route===d.id)
+// Photo stops can be left out of a drive that also has stops to check in person.
+let skipPhotos=false;try{skipPhotos=localStorage.getItem('sp_skip_photos')==='1'}catch{}
+const photoStop=s=>s.spots.every(x=>x.items.every(i=>i.need==='photo'))
+const shorter=d=>skipPhotos&&d.short
+const driveStops=d=>drivePack.stops.filter(s=>s.route===d.id&&!(shorter(d)&&photoStop(s)))
 const today=()=>new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).replace(',','')
 async function loadDrives(){
   try{
@@ -1165,7 +1169,7 @@ function startDrive(){
 function rememberDay(id){try{localStorage.setItem('sp_day_pick',JSON.stringify({day:today(),id}))}catch{}}
 function driveState(){
   let marks={};try{marks=JSON.parse(localStorage.getItem('sp_drive_marks_v1')||'{}')}catch{}
-  for(const s of imported.stops){const v=s.ids.map(i=>marks['a:'+i]?.[0]||marks['p:'+i]?.[0]);s.left=v.filter(x=>!x).length;s.done=!s.left;s.color=!s.done?'#d7261e':v.includes('not')?'#172d38':'#0b7a45'}
+  for(const s of imported.stops){const v=s.ids.map(i=>marks['a:'+i]?.[0]||marks['p:'+i]?.[0]);s.left=v.filter(x=>!x).length;s.done=!s.left;s.color=!s.done?s.photo?'#7a4fc0':'#d7261e':v.includes('not')?'#172d38':'#0b7a45'}
 }
 function openDrive(d){
   stopGuide();if(nav)$('go').click()
@@ -1173,9 +1177,11 @@ function openDrive(d){
   const stops=driveStops(d).map(s=>{
     const items=s.spots.flatMap(x=>x.items),poles=s.spots.filter(x=>x.pole).length,rest=items.length-s.spots.filter(x=>x.pole).flatMap(x=>x.items).length
     const what=[poles&&'Test '+poles+' signal pole'+(poles>1?'s':''),rest&&(poles?rest+' more to check':items[0].item+(rest>1?' + '+(rest-1)+' more':''))].filter(Boolean).join(' + ')
-    return {p:s.p,name:s.name,desc:what,key:s.key,ids:items.map(i=>i.id)}
+    const photo=photoStop(s)
+    return {p:s.p,name:s.name,photo,desc:(photo&&d.short?'Photo stop · ':'')+what,key:s.key,ids:items.map(i=>i.id)}
   })
-  imported={lines:[d.line],points:[{p:drivePack.park.p,name:'Bank park',desc:''},...stops],stops,i:0,id:null,drive:d}
+  const route=shorter(d)||d
+  imported={miles:route.miles,lines:[route.line],points:[{p:drivePack.park.p,name:'Bank park',desc:''},...stops],stops,i:0,id:null,drive:d}
   driveState()
   // Carry on from the last stop shown. If it's answered now, take the next one that isn't.
   let last=-1;try{last=stops.findIndex(s=>s.key===localStorage.getItem('sp_drive_stop_'+d.id))}catch{}
@@ -1211,7 +1217,7 @@ function showSheet(want){
   $('ans').classList.add('show')
 }
 window.answersOpen=()=>$('ans').classList.contains('show')
-const openAnswers=()=>showSheet({route:imported.drive.id,key:imported.stops[imported.i].key})
+const openAnswers=()=>showSheet({route:imported.drive.id,key:imported.stops[imported.i].key,label:'STOP '+(imported.i+1)+' OF '+imported.stops.length+(imported.stops[imported.i].photo?' · PHOTO STOP':'')})
 window.closeAnswers=()=>{
   try{ansFrame.contentDocument.activeElement?.blur();ansFrame.contentWindow.sendAnswers?.()}catch{}
   $('ans').classList.remove('show');driveBack();drawPoints()
@@ -1662,7 +1668,7 @@ function drawTrack(){areaHeading();resetPill();drawCheckDots()
   $('go').textContent=guide?'Stop':imported.drive?'Drive':imported.id?'Start':i===stops.length-1?'End':'Next'
   $('key').textContent=(imported.id?library[imported.id].miles+' mi · ':'')+(/^(Audit |Remaining |Segment |Main |Core |Previous R|Today )/.test(imported.id)?'Core targets':'Red core · Orange extra')
   if(imported.drive)try{localStorage.setItem('sp_drive_stop_'+imported.drive.id,stops[i].key)}catch{}
-  if(imported.drive)$('key').textContent=imported.stops.filter(s=>!s.done).length+' left · '+imported.drive.miles+' mi'
+  if(imported.drive)$('key').textContent=imported.stops.filter(s=>!s.done).length+' left · '+imported.miles+' mi'
   if(imported.id)$('key').textContent=library[imported.id].miles+' mi'
   trackInfo()
 }
@@ -1715,12 +1721,14 @@ let showTr=false;let trLayer=null;
 function myTracks(){const P=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sp_track_'))P.push(JSON.parse(localStorage.getItem(k)).pts)}}catch(e){}return P.map(p=>p.map(x=>[x[0],x[1]]))}
 function panel(){const t=ghTok(),ride=imported?.id&&library[imported.id],drive=imported?.drive
   $('pn').innerHTML=`<div class="tools"><div><small>SANTA PAULA</small><h2>Ride tools</h2></div><button id="dismiss" aria-label="Close">×</button></div>
-  <div id="geo">${ride?`<b>${esc(ride.name)}</b><br>${ride.points} targets · ${ride.miles} mi<br>Park and return at ${esc(ride.parking||'your car')}`:drive?`<b>${esc(drive.name)}</b><br>${imported.stops.length} stops · ${drive.miles} mi`:'Choose a route in the list at the top.'}</div>
+  <div id="geo">${ride?`<b>${esc(ride.name)}</b><br>${ride.points} targets · ${ride.miles} mi<br>Park and return at ${esc(ride.parking||'your car')}`:drive?`<b>${esc(drive.name)}</b><br>${imported.stops.length} stops · ${imported.miles} mi`:'Choose a route in the list at the top.'}</div>
   ${ride?'<button id="guide_nearest" class="dark">Start from nearest stretch</button>':''}
   ${drive?'<button id="answersPage" class="dark">Mark answers at this stop</button>':''}
   ${imported?'<div class="pair"><button id="previous">Previous stop</button><button id="closest">Nearest stop</button></div>':''}
   ${ride?'<button id="guide_car">Return to parking</button>':''}
   ${!library?'<button id="retryField">Retry built-in routes</button>':''}
+  ${drive?.short?`<label class="switch">Skip photo stops<input type="checkbox" id="skipPhotos"${skipPhotos?' checked':''}></label>
+  <small class="dotkey"><i style="background:#d7261e"></i>Check in person &nbsp; <i style="background:#7a4fc0"></i>Photo stop, can be skipped</small>`:''}
   <label class="switch">Show all points<input type="checkbox" id="pointsOn"${pointsOn?' checked':''}></label>
   <label class="switch" id="openRow"${pointsOn?'':' hidden style="display:none"'}>Still open only<input type="checkbox" id="openOnly"${openOnly?' checked':''}></label>
   <small id="pointsState" role="status"></small>
@@ -1748,6 +1756,7 @@ function panel(){const t=ghTok(),ride=imported?.id&&library[imported.id],drive=i
   <small>Paths and crossings are estimates. Check posted signs and access on site.</small>
   <button id="pX" class="dark">Close</button>`;$('pointsOn').onchange=async e=>{await setPoints(e.target.checked);if(!$('pointsKey'))return;$('pointsKey').hidden=$('openRow').hidden=!pointsOn;$('openRow').style.display=pointsOn?'':'none'}
   $('openOnly').onchange=e=>{openOnly=e.target.checked;try{localStorage.setItem('sp_open_only',openOnly?'1':'0')}catch{};drawPoints()}
+  if($('skipPhotos'))$('skipPhotos').onchange=e=>{skipPhotos=e.target.checked;try{localStorage.setItem('sp_skip_photos',skipPhotos?'1':'0')}catch{};openDrive(drive)}
   if(drive){$('answersPage').onclick=openAnswers;$('allStops').onclick=()=>{location.href='drive.html?list='+encodeURIComponent(drive.id)+'&stop='+encodeURIComponent(imported.stops[imported.i].key)}}
   $('pn').hidden=false;$('pn').scrollTop=0;trackTools();
   $('pX').onclick=()=>{$('pTk').value='';$('pn').hidden=true};
