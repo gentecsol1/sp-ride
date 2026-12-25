@@ -120,7 +120,7 @@ dialog h3{font-size:16px;margin:20px 0 8px}
 .embed .meas{background:#fff;border-radius:12px}.call{background:#fff;border-radius:12px;padding:8px 12px!important;margin-top:10px!important;font-size:16px}.embed textarea{border:1px solid #9db5b2;border-radius:12px;font-size:17px}
 .embed #undo:not([hidden]){display:flex;align-items:center;gap:10px;flex:none;margin-top:10px;padding:4px 4px 4px 14px;background:#0b2428;color:#fff;border-radius:12px;font-size:16px;font-weight:650}#undo span{flex:1}#undo button{min-height:46px;background:#ffb000;color:#0b2428;font-weight:800}
 .embed #areasBtn:not([hidden]){display:block;flex:none;background:#eaf2f1;color:#103f43;font-weight:750;min-height:58px}.embed #do{font-size:18px}
-button.photo{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f8c;border:2px solid #5b3f8c;border-radius:12px;font:inherit;font-weight:700}button.photo[aria-pressed=true]{background:#5b3f8c;color:#fff}.dot.foot,.pin.foot b{background:#4d5b5a;color:#fff}.dot.photo,.pin.photo b{background:#5b3f8c;color:#fff}
+button.photo{width:100%;min-height:52px;margin:8px 0;background:#fff;color:#5b3f8c;border:2px solid #5b3f8c;border-radius:12px;font:inherit;font-weight:700}button.photo[aria-pressed=true]{background:#5b3f8c;color:#fff}.dot.foot,.pin.foot b,.dot.skip,.pin.skip b{background:#4d5b5a;color:#fff}.dot.photo,.pin.photo b{background:#5b3f8c;color:#fff}
 </style>
 </head>
 <body>
@@ -181,8 +181,10 @@ function keep(){reread();saved=store.set(MARKS,JSON.stringify(marks));syncSoon()
 function put(k,v){marks[k]=[v,Math.max(Date.now(),(marks[k]?.[1]||0)+1)]}
 const ANSWERS={fixed:'Fixed',not:'Not fixed',unsure:'Can’t tell'}
 // Photos still have to be reviewed, so "photo taken" is not a decision. An answer given on the spot is.
-const result=i=>val('a:'+i.id)||(val('p:'+i.id)&&'photo')||(i.footage?'foot':'')
-const answerOf=i=>({...ANSWERS,photo:'Photo taken',foot:'Settled by footage'})[result(i)]||''
+// Once one finding at an item is not fixed, the others at that item need no check. Taking the answer back brings them back.
+const itemBad=i=>i.g!=null&&!!D.groups?.[i.g]?.some(k=>k!==i.id&&val('a:'+k)==='not')
+const result=i=>val('a:'+i.id)||(val('p:'+i.id)&&'photo')||(i.footage?'foot':itemBad(i)?'skip':'')
+const answerOf=i=>({...ANSWERS,photo:'Photo taken',foot:'Settled by footage',skip:'Not measured, item already non-compliant'})[result(i)]||''
 const pics=i=>i.need==='photo'
 
 // Drives come with the encrypted stop list, so new ones need no change here.
@@ -190,10 +192,10 @@ let D,R,photos=[],AKEY=null,JOBS={},job='',cur={},me=null,watch=null,follow=fals
 const jobStops=j=>D.stops.filter(s=>s.route===j)
 const items=s=>s.spots.flatMap(x=>x.items)
 const left=s=>items(s).filter(i=>!answerOf(i)).length
-const stateOf=list=>{const a=list.map(result);return a.some(v=>!v)?'todo':a.includes('not')?'not':a.includes('unsure')?'unsure':a.includes('photo')?'photo':a.includes('foot')?'foot':'fixed'}
+const stateOf=list=>{const a=list.map(result);return a.some(v=>!v)?'todo':a.includes('not')?'not':a.includes('unsure')?'unsure':a.includes('photo')?'photo':a.includes('foot')?'foot':a.includes('skip')?'skip':'fixed'}
 const spotName=x=>x.street+(x.side?' · '+x.side+' side':'')+(x.where?' · '+x.where:'')
 const state=s=>stateOf(items(s))
-const mark=s=>({fixed:'✓',not:'✕',unsure:'?',photo:'●',foot:'✓',todo:s.n})[state(s)]
+const mark=s=>({fixed:'✓',not:'✕',unsure:'?',photo:'●',foot:'✓',skip:'–',todo:s.n})[state(s)]
 const feet=(a,b)=>Math.hypot((b[1]-a[1])*Math.cos(a[0]*Math.PI/180)*364320,(b[0]-a[0])*364320)
 const far=f=>f<1000?Math.round(f/10)*10+' ft':(f/5280).toFixed(1)+' mi'
 const from=()=>me||D.park.p
@@ -350,7 +352,7 @@ function photoGroup(s,list){
  }
  for(const i of list){
   const dl=el('dl');for(const [k,t] of [['Finding',i.found],['Recorded',i.seen],['Allowed',i.want],['Fixed if',i.fix]])if(t)dl.append(el('dt',{textContent:k}),el('dd',{textContent:t}))
-  box.append(el('div',{className:'find'},el('h4',{textContent:i.item+' · #'+i.id}),dl,...(i.call?[el('p',{className:'call'},el('b',{textContent:i.early?'Earlier footage review: ':'Footage review: '}),i.call)]:[]),answers(el('div',{className:'ans'}),val('a:'+i.id),v=>set('a:',[i],v))))
+  box.append(el('div',{className:'find'},el('h4',{textContent:i.item+' · #'+i.id}),dl,...(i.call?[el('p',{className:'call'},el('b',{textContent:i.plain?'':i.early?'Earlier footage review: ':'Footage review: '}),i.call)]:[]),answers(el('div',{className:'ans'}),val('a:'+i.id),v=>set('a:',[i],v))))
  }
  const all=el('button',{className:'photo',textContent:taken?'Photo taken ✓':'Photo taken',onclick:()=>set('p:',list,taken?'':'1')})
  all.setAttribute('aria-pressed',taken)
@@ -391,7 +393,7 @@ function details(s){
    for(const [k,t] of [['Finding',i.found],['Recorded',i.seen],['Allowed',i.want],['On site',i.check],['Fixed if',i.fix]])if(t)dl.append(el('dt',{textContent:k}),el('dd',{textContent:t}))
    const f=el('div',{className:'find'},el('h4',{textContent:(NEEDS[i.need]?NEEDS[i.need]+' · ':'')+i.item+(/^\d+$/.test(i.id)?' · #'+i.id:'')}),dl)
    if(i.why&&i.why!==why)f.append(el('p',{className:'why'},el('b',{textContent:'Why it’s still open: '}),i.why))
-   if(i.call)f.append(el('p',{className:'call'},el('b',{textContent:i.early?'Earlier footage review: ':'Footage review: '}),i.call))
+   if(i.call)f.append(el('p',{className:'call'},el('b',{textContent:i.plain?'':i.early?'Earlier footage review: ':'Footage review: '}),i.call))
    if(many)f.append(answers(el('div',{className:'ans'}),val('a:'+i.id),v=>{put('a:'+i.id,v);here(s);keep();draw()}))
    if(wants(i))f.append(measureBox(i))
    else if(measured(i)){
@@ -594,7 +596,7 @@ function areaNames(s){
 const leftIn=x=>x.items.filter(i=>!result(i)).length
 function tally(list){
  const n=list.filter(i=>!result(i)).length;if(n)return n+(n<list.length?' of '+list.length+' left':' to check')
- return 'Done · '+[['fixed','fixed'],['not','not fixed'],['unsure','can’t tell'],['photo','photo taken'],['foot','settled by footage']].map(([v,t])=>[list.filter(i=>result(i)===v).length,t]).filter(a=>a[0]).map(a=>a.join(' ')).join(', ')
+ return 'Done · '+[['fixed','fixed'],['not','not fixed'],['unsure','can’t tell'],['photo','photo taken'],['foot','settled by footage'],['skip','not measured']].map(([v,t])=>[list.filter(i=>result(i)===v).length,t]).filter(a=>a[0]).map(a=>a.join(' ')).join(', ')
 }
 function setMarks(s,kind,list,v){
  undo={text:kind==='p:'?v?'Photo noted':'Photo mark removed':v?(list.length>1?list.length+' findings':list[0].item)+': '+ANSWERS[v]:'Answer cleared',was:list.map(i=>[kind+i.id,val(kind+i.id)])}
@@ -618,7 +620,8 @@ function finding(s,k,i,checked){
  const more=shown.has('m'+i.id),ask=wants(i),f=el('div',{className:'card find'},el('p',{className:'item',textContent:i.item+(/^\d+$/.test(i.id)?' · #'+i.id:'')}),el('p',{className:'problem',textContent:i.found}))
  const facts=[!/^not found$/i.test(i.seen||'')&&i.seen&&'Recorded: '+i.seen,i.want&&!/^see rec/i.test(i.want)&&'Limit: '+i.want].filter(Boolean)
  for(const t of facts)f.append(el('p',{className:'fact',textContent:t}))
- if(i.call)f.append(el('p',{className:'call'},el('b',{textContent:i.early?'Earlier footage review: ':'Footage review: '}),i.call))
+ if(i.call)f.append(el('p',{className:'call'},el('b',{textContent:i.plain?'':i.early?'Earlier footage review: ':'Footage review: '}),i.call))
+ if(result(i)==='skip')f.append(el('p',{className:'call'},el('b',{textContent:'Not measured, item already non-compliant. '}),'You can skip this one, or still answer it.'))
  if(i.footage)f.append(el('p',{className:'call'},el('b',{textContent:'Footage: '+i.footage+'. '}),'You can skip this one, or answer to change it.'))
  if(ask)f.append(measureBox(i))
  f.append(answers(el('div',{className:'ans'}),val('a:'+i.id),v=>setMarks(s,'a:',[i],v)))
@@ -838,7 +841,7 @@ load().then(()=>{
   // Findings that are also on a drive keep that drive's instructions.
   window.showPlace=s=>{
    const known=new Map(D.stops.flatMap(items).map(i=>[i.id,i]))
-   for(const x of s.spots)x.items=x.items.map(i=>known.has(i.id)?{...known.get(i.id),call:i.call,early:i.early}:i)
+   for(const x of s.spots)x.items=x.items.map(i=>known.has(i.id)?{...known.get(i.id),call:i.call,early:i.early,plain:i.plain}:i)
    reread();document.activeElement?.blur();shown.clear();point=null;extra=s;area=undo=null;part=parent.issueFilter?.(s)||null;$('more').dataset.key='';draw();return true
   }
   window.goArea=goArea

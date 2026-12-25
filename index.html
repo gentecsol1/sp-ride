@@ -1183,7 +1183,7 @@ function drawFilter(){
 $('onlyBar').lastChild.onclick=()=>setOnly('')
 function typeMenu(){
   const n=new Map,m=readMarks(),add=(t,left)=>{const c=n.get(t)||{all:0,left:0};c.all++;c.left+=left;n.set(t,c)}
-  if(imported?.drive)for(const s of everyStop(imported.drive))for(const x of s.spots)for(const i of x.items)add(issueType(i.item),!i.footage&&!m['a:'+i.id]?.[0]&&!m['p:'+i.id]?.[0])
+  if(imported?.drive)for(const s of everyStop(imported.drive))for(const x of s.spots)for(const i of x.items)add(issueType(i.item),!noCheck(i,m)&&!m['a:'+i.id]?.[0]&&!m['p:'+i.id]?.[0])
   if(pointsOn&&allPoints)for(const t of allPoints.w.item)if(!n.has(issueType(t)))n.set(issueType(t),null)
   if(only&&!n.has(only))n.set(only,null)
   return '<option value="">All types</option>'+[...TYPES.map(t=>t[0]),'Other'].filter(t=>n.has(t)).map(t=>'<option'+(t===only?' selected':'')+' value="'+t+'">'+t+(n.get(t)?' · '+n.get(t).left+' left':imported?.drive?' · none on this drive':'')+'</option>').join('')
@@ -1191,7 +1191,9 @@ function typeMenu(){
 // A plan is a drive in parts: each part has its own stops and line, and the next one follows by itself.
 const allDrives=()=>[...(drivePack?.plans||[]),...(drivePack?.drives||[])]
 const partStops=t=>narrowed(t.keys.map(k=>drivePack.stops.find(s=>s.key===k)))
-const partLeft=t=>{const m=readMarks();return partStops(t).filter(s=>s.spots.some(x=>x.items.some(i=>!i.footage&&!m['a:'+i.id]?.[0]&&!m['p:'+i.id]?.[0]))).length}
+// No check needed: settled by footage, or another finding at the same item is marked not fixed.
+const noCheck=(i,m)=>!!i.footage||i.g!=null&&!!drivePack.groups?.[i.g]?.some(k=>k!==i.id&&m['a:'+k]?.[0]==='not')
+const partLeft=t=>{const m=readMarks();return partStops(t).filter(s=>s.spots.some(x=>x.items.some(i=>!noCheck(i,m)&&!m['a:'+i.id]?.[0]&&!m['p:'+i.id]?.[0]))).length}
 const nextPart=k=>{const t=imported.drive.parts||[];for(let n=1;n<t.length;n++){const j=(k+n)%t.length;if(partLeft(t[j]))return j}return -1}
 const driveStops=d=>narrowed(drivePack.stops.filter(s=>s.route===d.id&&!(shorter(d)&&photoStop(s))))
 const today=()=>new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).replace(',','')
@@ -1215,7 +1217,7 @@ function startDrive(){
 function rememberDay(id){try{localStorage.setItem('sp_day_pick',JSON.stringify({day:today(),id}))}catch{}}
 function driveState(){
   let marks={};try{marks=JSON.parse(localStorage.getItem('sp_drive_marks_v1')||'{}')}catch{}
-  for(const s of imported.stops){const v=s.ids.map(i=>marks['a:'+i]?.[0]||marks['p:'+i]?.[0]||s.foot.includes(i));s.left=v.filter(x=>!x).length;s.done=!s.left;s.color=!s.done?s.photo?'#7a4fc0':'#d7261e':v.includes('not')?'#172d38':'#0b7a45'}
+  for(const s of imported.stops){const v=s.ids.map((i,n)=>marks['a:'+i]?.[0]||marks['p:'+i]?.[0]||noCheck(s.items[n],marks));s.left=v.filter(x=>!x).length;s.done=!s.left;s.color=!s.done?s.photo?'#7a4fc0':'#d7261e':v.includes('not')?'#172d38':'#0b7a45'}
 }
 function openDrive(d,part){
   onlyHere=!only||everyStop(d).some(s=>matching(s).spots.length)
@@ -1231,7 +1233,7 @@ function openDrive(d,part){
     const items=s.spots.flatMap(x=>x.items),poles=s.spots.filter(x=>x.pole).length,rest=items.length-s.spots.filter(x=>x.pole).flatMap(x=>x.items).length
     const what=[poles&&'Test '+poles+' signal pole'+(poles>1?'s':''),rest&&(poles?rest+' more to check':items[0].item+(rest>1?' + '+(rest-1)+' more':''))].filter(Boolean).join(' + ')
     const photo=photoStop(s)
-    return {p:s.p,name:s.name,photo,route:s.route,desc:(photo&&d.short?'Photo stop · ':'')+what,key:s.key,ids:items.map(i=>i.id),foot:items.filter(i=>i.footage).map(i=>i.id)}
+    return {p:s.p,name:s.name,photo,route:s.route,desc:(photo&&d.short?'Photo stop · ':'')+what,key:s.key,ids:items.map(i=>i.id),items}
   })
   const route=leg||shorter(d)||d
   imported={miles:route.miles,lines:[route.line],points:[{p:drivePack.park.p,name:'Bank park',desc:''},...stops],stops,i:0,id:null,drive:d,part}
@@ -1341,12 +1343,14 @@ async function setPoints(on){
   drawPoints()
 }
 const readMarks=()=>{try{return JSON.parse(localStorage.getItem('sp_drive_marks_v1')||'{}')}catch{return {}}}
-// Calls: 1 fixed, 2 not fixed, 3 can't tell, 4 and 5 the first two but to be rechecked, 6 and 7 from the earlier review.
+// Calls: 1 fixed, 2 not fixed, 3 can't tell, 4 and 5 the first two but to be rechecked, 6 and 7 from the earlier review, 8 not measured because the item is already non-compliant.
 const settled=c=>c===1||c===2||c>5
 const typed=s=>only?s.rows.filter(r=>issueType(allPoints.w.item[r[3]])===only):s.rows
+const packItems={of:null,map:new Map}
 function placeState(s,marks){
   let mine=false
-  for(const r of typed(s)){if(marks['a:'+r[0]]?.[0])mine=true;else if(!settled(r[7]))return 'open'}
+  if(drivePack&&packItems.of!==drivePack){packItems.of=drivePack;packItems.map=new Map(drivePack.stops.flatMap(s=>s.spots).flatMap(x=>x.items).map(i=>[i.id,i]))}
+  for(const r of typed(s)){const i=packItems.map.get(String(r[0]));if(marks['a:'+r[0]]?.[0])mine=true;else if(!settled(r[7])&&!(i&&noCheck(i,marks)))return 'open'}
   return mine?'mine':'footage'
 }
 const pointColor={open:'#e88200',mine:'#0b7a45',footage:'#6b8791'}
@@ -1386,7 +1390,7 @@ function openPlaces(list){
     for(const r of s.rows){const k=r[1]+'/'+r[2]+'/'+test.has(r[3]);if(!by.has(k))by.set(k,[]);by.get(k).push(r)}
     return [...by.values()].map(rows=>({p:s.p,street:w.street[rows[0][1]],side:w.side[rows[0][2]],bound:'',ph:null,note:'',where:'',pole:test.has(rows[0][3]),items:rows.map(r=>({
       id:String(r[0]),item:w.item[r[3]],found:w.finding[r[4]],seen:w.seen[r[5]],want:w.want[r[6]],need:test.has(r[3])?'test':'',why:'',check:'',fix:'',...(ground.has(r[3])?{ground:true}:{}),
-      early:r[7]>5,call:r[7]?["","Fixed","Not fixed","Can’t tell","Fixed, to be rechecked","Not fixed, to be rechecked","Fixed","Not fixed"][r[7]]+(r[8]!=null&&w.why[r[8]]?' · '+w.why[r[8]]:''):''}))}))
+      early:r[7]===6||r[7]===7,plain:r[7]===8,call:r[7]?["","Fixed","Not fixed","Can’t tell","Fixed, to be rechecked","Not fixed, to be rechecked","Fixed","Not fixed","Not measured, item already non-compliant"][r[7]]+(r[8]!=null&&w.why[r[8]]?' · '+w.why[r[8]]:''):''}))}))
   })
   const first=spots[0],id=Math.min(...list[0].rows.map(r=>r[0]))
   showSheet({place:{key:'P-'+id,route:'',n:'',name:first.street+(first.side?' · '+first.side+' side':''),p:list[0].p,spots}})
@@ -1828,7 +1832,7 @@ function panel(){const t=ghTok(),ride=imported?.id&&library[imported.id],drive=i
   <label class="switch">Show all points<input type="checkbox" id="pointsOn"${pointsOn?' checked':''}></label>
   <label class="switch" id="openRow"${pointsOn?'':' hidden style="display:none"'}>Still open only<input type="checkbox" id="openOnly"${openOnly?' checked':''}></label>
   <small id="pointsState" role="status"></small>
-  <small class="dotkey" id="pointsKey"${pointsOn?'':' hidden'}><i style="background:#e88200"></i>Still open &nbsp; <i style="background:#6b8791"></i>Settled by footage &nbsp; <i style="background:#0b7a45"></i>Marked by you<br>Zoom in, then tap a point to mark it.</small>
+  <small class="dotkey" id="pointsKey"${pointsOn?'':' hidden'}><i style="background:#e88200"></i>Still open &nbsp; <i style="background:#6b8791"></i>Settled by footage or not measured &nbsp; <i style="background:#0b7a45"></i>Marked by you<br>Zoom in, then tap a point to mark it.</small>
   <button id="pSy">Sync now</button>
   <small id="voiceState" role="status"></small>
   <details id="more"><summary>More</summary>
