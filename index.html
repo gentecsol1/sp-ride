@@ -115,6 +115,7 @@ button,select{touch-action:manipulation;cursor:pointer}
 #ans iframe{width:100%;height:100%;border:0;display:block}#ansX{position:absolute;top:18px;right:18px;width:44px;height:44px;border:0;border-radius:50%;background:#eaf2f1;color:#103f43;font:700 26px system-ui}
 .grp b{position:absolute;transform:translate(-50%,-50%) rotate(var(--turn,0deg));min-width:34px;height:34px;padding:0 7px;box-sizing:border-box;border-radius:17px;display:grid;place-items:center;background:#fff;border:3px solid #e88200;color:#103f43;font:750 13px system-ui;box-shadow:0 1px 5px #0004}.grp.none b{border-color:#6b8791;color:#49636b}
 #pn .switch{display:flex;align-items:center;gap:12px;min-height:48px;margin-top:8px;padding:0 14px;background:#eaf2f1;border-radius:12px;font-weight:700}#pn .switch input{width:24px;height:24px;accent-color:#103f43;margin:0 0 0 auto;padding:0}#pn .dotkey i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+#parts{flex:0 0 100%;display:flex;gap:6px}#parts[hidden]{display:none}#parts button{flex:1;min-width:0;min-height:50px;padding:4px;border:2px solid #ffffff40;border-radius:12px;background:none;color:#fff;font:700 13px/1.15 system-ui}#parts small{display:block;margin-top:2px;font-size:13px;font-weight:600;color:#c5ffe2}#parts [aria-current=true]{background:#fff;color:#103f43;border-color:#fff}#parts [aria-current=true] small{color:#0b6a3c}#top:has(#parts:not([hidden])){flex-wrap:wrap}
 #near.drive{flex-wrap:wrap}#driveRow{display:flex;gap:8px;width:100%}#driveRow[hidden]{display:none}#driveRow button{min-height:48px;border-radius:14px;border:0;background:#e6eeeb;color:#103f43;font:700 16px system-ui}#driveRow #markStop{flex:1}#driveRow button:not(#markStop){width:56px;font-size:22px}#driveRow #nextStop.ready{width:auto;padding:0 18px;font-size:16px;background:#103f43;color:#fff}
 #top.named select{width:100%;font-size:17px;font-weight:750;min-height:44px;padding:8px 12px;text-overflow:ellipsis}
 #top.named>div{margin-top:7px;padding-left:2px}#top.named #sum{display:inline}#top.named #key{display:inline;margin-left:8px}
@@ -159,7 +160,7 @@ button,select{touch-action:manipulation;cursor:pointer}
 <body>
 <div id="wrap"><div id="map"></div></div>
 <div id="top" class="card"><select id="loop" disabled aria-label="Route and filming area"></select><span id="routeArea" hidden></span>
- <div><div id="sum">Loading…</div><div id="key"><span class="k" style="background:#d7261e"></span>to film<span class="k" style="background:#30d158"></span>done<span class="k" style="background:repeating-linear-gradient(90deg,#555 0 5px,transparent 5px 8px)"></span>suggested order</div></div></div>
+ <div><div id="sum">Loading…</div><div id="key"><span class="k" style="background:#d7261e"></span>to film<span class="k" style="background:#30d158"></span>done<span class="k" style="background:repeating-linear-gradient(90deg,#555 0 5px,transparent 5px 8px)"></span>suggested order</div></div><div id="parts" role="group" aria-label="Parts of this plan" hidden></div></div>
 <div id="gps">GPS: starting…</div><div id="rec" hidden role="button" tabindex="0">Ready</div>
 <button id="sound" class="btn" aria-pressed="true">Sound on</button>
 <button id="cmp" class="btn" aria-label="North up or heading up"><svg viewBox="0 0 40 40"><path d="M20 4l7 16H13z" fill="#e5332a"/><path d="M20 36l-7-16h14z" fill="#8e8e93"/></svg></button>
@@ -1154,6 +1155,11 @@ const menuValue=()=>imported?.drive?'drive:'+imported.drive.id:imported?.id||(im
 let skipPhotos=false;try{skipPhotos=localStorage.getItem('sp_skip_photos')==='1'}catch{}
 const photoStop=s=>s.spots.every(x=>x.items.every(i=>i.need==='photo'))
 const shorter=d=>skipPhotos&&d.short
+// A plan is a drive in parts: each part has its own stops and line, and the next one follows by itself.
+const allDrives=()=>[...(drivePack?.plans||[]),...(drivePack?.drives||[])]
+const partStops=t=>t.keys.map(k=>drivePack.stops.find(s=>s.key===k))
+const partLeft=t=>{const m=readMarks();return partStops(t).filter(s=>s.spots.some(x=>x.items.some(i=>!m['a:'+i.id]?.[0]&&!m['p:'+i.id]?.[0]))).length}
+const nextPart=k=>{const t=imported.drive.parts||[];for(let n=1;n<t.length;n++){const j=(k+n)%t.length;if(partLeft(t[j]))return j}return -1}
 const driveStops=d=>drivePack.stops.filter(s=>s.route===d.id&&!(shorter(d)&&photoStop(s)))
 const today=()=>new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).replace(',','')
 async function loadDrives(){
@@ -1163,34 +1169,41 @@ async function loadDrives(){
     drivePack=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},AKEY,b.slice(12))))
   }catch{}
 }
-// Opens today's drive, unless another route was picked today.
+// Opens the full plan, unless another route was picked today.
 function startDrive(){
   if(!drivePack)return null
-  try{const p=JSON.parse(localStorage.getItem('sp_day_pick')||'{}');if(p.day===today())return drivePack.drives.find(d=>'drive:'+d.id===p.id)||null}catch{}
-  return drivePack.drives.find(d=>d.name.startsWith(today()+' '))||null
+  try{const p=JSON.parse(localStorage.getItem('sp_day_pick')||'{}');if(p.day===today())return allDrives().find(d=>'drive:'+d.id===p.id)||null}catch{}
+  return allDrives()[0]||null
 }
 function rememberDay(id){try{localStorage.setItem('sp_day_pick',JSON.stringify({day:today(),id}))}catch{}}
 function driveState(){
   let marks={};try{marks=JSON.parse(localStorage.getItem('sp_drive_marks_v1')||'{}')}catch{}
   for(const s of imported.stops){const v=s.ids.map(i=>marks['a:'+i]?.[0]||marks['p:'+i]?.[0]);s.left=v.filter(x=>!x).length;s.done=!s.left;s.color=!s.done?s.photo?'#7a4fc0':'#d7261e':v.includes('not')?'#172d38':'#0b7a45'}
 }
-function openDrive(d){
+function openDrive(d,part){
+  // A plan carries on in the part last shown, or the first with something left.
+  if(d.parts){
+    if(part==null){let last=null;try{last=localStorage.getItem('sp_drive_part_'+d.id)}catch{};part=last!=null&&d.parts[last]&&partLeft(d.parts[last])?+last:Math.max(0,d.parts.findIndex(partLeft))}
+    try{localStorage.setItem('sp_drive_part_'+d.id,part)}catch{}
+  }
+  const leg=d.parts?.[part]
   stopGuide();if(nav)$('go').click()
   flush(true)
-  const stops=driveStops(d).map(s=>{
+  const stops=(leg?partStops(leg):driveStops(d)).map(s=>{
     const items=s.spots.flatMap(x=>x.items),poles=s.spots.filter(x=>x.pole).length,rest=items.length-s.spots.filter(x=>x.pole).flatMap(x=>x.items).length
     const what=[poles&&'Test '+poles+' signal pole'+(poles>1?'s':''),rest&&(poles?rest+' more to check':items[0].item+(rest>1?' + '+(rest-1)+' more':''))].filter(Boolean).join(' + ')
     const photo=photoStop(s)
-    return {p:s.p,name:s.name,photo,desc:(photo&&d.short?'Photo stop · ':'')+what,key:s.key,ids:items.map(i=>i.id)}
+    return {p:s.p,name:s.name,photo,route:s.route,desc:(photo&&d.short?'Photo stop · ':'')+what,key:s.key,ids:items.map(i=>i.id)}
   })
-  const route=shorter(d)||d
-  imported={miles:route.miles,lines:[route.line],points:[{p:drivePack.park.p,name:'Bank park',desc:''},...stops],stops,i:0,id:null,drive:d}
+  const route=leg||shorter(d)||d
+  imported={miles:route.miles,lines:[route.line],points:[{p:drivePack.park.p,name:'Bank park',desc:''},...stops],stops,i:0,id:null,drive:d,part}
   driveState()
   // Carry on from the last stop shown. If it's answered now, take the next one that isn't.
-  let last=-1;try{last=stops.findIndex(s=>s.key===localStorage.getItem('sp_drive_stop_'+d.id))}catch{}
+  let last=-1;try{last=stops.findIndex(s=>s.key===localStorage.getItem(stopSlot()))}catch{}
   imported.i=last<0||stops[last].done?nextOpen(last):last
   $('pn').hidden=true;drawAll();fit();showRec();setTimeout(loadAnswers,1200)
 }
+const stopSlot=()=>'sp_drive_stop_'+imported.drive.id+(imported.part??'')
 function nextOpen(i){
   const a=imported.stops,n=a.findIndex((s,k)=>k>i&&!s.done)
   return Math.max(0,n<0?a.findIndex(s=>!s.done):n)
@@ -1201,9 +1214,15 @@ function driveBack(){
   drawTrack()
 }
 addEventListener('pageshow',driveBack);document.addEventListener('visibilitychange',driveBack)
-function driveStep(d){const n=imported.stops.length;imported.i=(imported.i+d+n)%n;drawTrack()}
+function driveStep(d){const n=imported.stops.length,to=imported.part+d;if(imported.drive.parts?.[to]&&!imported.stops[imported.i+d])return openDrive(imported.drive,to);imported.i=(imported.i+d+n)%n;drawTrack()}
 $('prevStop').onclick=()=>driveStep(-1)
-$('nextStop').onclick=()=>{if(imported.stops[imported.i].done){imported.i=nextOpen(imported.i);drawTrack()}else driveStep(1)}
+// After an answered stop, go to the next one with something left, and on to the next part when this one is finished.
+function goOn(){
+  if(!imported.stops[imported.i].done)return driveStep(1)
+  if(imported.stops.some(s=>!s.done)){imported.i=nextOpen(imported.i);return drawTrack()}
+  const k=nextPart(imported.part);if(k<0)driveStep(1);else openDrive(imported.drive,k)
+}
+$('nextStop').onclick=goOn
 // Answers open in a sheet over the map. It is drive.html in a frame, so both use the same saved answers and sync.
 let ansFrame=null
 function loadAnswers(){
@@ -1220,14 +1239,16 @@ function showSheet(want){
   $('ans').classList.add('show')
 }
 window.answersOpen=()=>$('ans').classList.contains('show')
-const openAnswers=()=>showSheet({route:imported.drive.id,key:imported.stops[imported.i].key,label:'STOP '+(imported.i+1)+' OF '+imported.stops.length+(imported.stops[imported.i].photo?' · PHOTO STOP':'')})
+const openAnswers=()=>showSheet({route:imported.stops[imported.i].route,more:imported.stops.some((s,i)=>i!==imported.i&&!s.done)?'stop':nextPart(imported.part)>=0?'part':'',key:imported.stops[imported.i].key,label:'STOP '+(imported.i+1)+' OF '+imported.stops.length+(imported.stops[imported.i].photo?' · PHOTO STOP':'')})
 window.closeAnswers=()=>{
   try{ansFrame.contentDocument.activeElement?.blur();ansFrame.contentWindow.sendAnswers?.()}catch{}
   $('ans').classList.remove('show');driveBack();drawPoints()
 }
+// The sheet's last button: this stop is finished, so show the next one.
+window.nextFromAnswers=()=>{window.closeAnswers();goOn()}
 window.answersListChanged=async()=>{
   const id=imported?.drive?.id;await loadDrives();if(archiveMode||guide)return
-  const d=drivePack.drives.find(d=>d.id===id);if(d&&imported?.drive){const view=[map.getCenter(),map.getZoom()];openDrive(d);map.setView(...view,{animate:false})}
+  const d=allDrives().find(d=>d.id===id);if(d&&imported?.drive){const view=[map.getCenter(),map.getZoom()];openDrive(d,imported.part);map.setView(...view,{animate:false})}
   fieldMenu()
 }
 $('ansX').onclick=window.closeAnswers
@@ -1358,7 +1379,7 @@ function fieldMenu(){
   if(!archiveMode){
     const drives=document.createElement('optgroup')
     drives.label='Field checks by car'
-    for(const d of drivePack?.drives||[])drives.append(new Option(d.name,'drive:'+d.id))
+    for(const d of allDrives())drives.append(new Option(d.name,'drive:'+d.id))
     drives.append(new Option('Hills (car, optional)','hills9'))
     menus.prepend(drives)
   }else menus.add(new Option('Hills (car, optional)','hills9'))
@@ -1660,7 +1681,7 @@ function stopLabel(s){
 function trackInfo(){
   if(guide&&!guide.connector&&!guide.dest)return
   const {stops,i}=imported,s=stops[i]
-  $('sum').innerHTML='<b>Stop '+(i+1)+' / '+stops.length+'</b>'
+  $('sum').innerHTML='<b>'+(imported.drive?.parts?imported.drive.parts[imported.part].name+' · s':'S')+'top '+(i+1)+' / '+stops.length+'</b>'
   {const L=stopLabel(s);if(s.done)L.sub='✓ Answered · '+L.sub;$('ntx').innerHTML=esc(L.title)+'<small>'+esc(L.sub)+(me?' · '+fmt(ft(me,s.p)):'')+'</small>'}
   $('narr').style.visibility=me?'':'hidden'
   if(me)$('narr').style.transform='rotate('+(bear(me,s.p)-mapRot)+'deg)'
@@ -1687,12 +1708,17 @@ function drawTrack(){areaHeading();resetPill();drawCheckDots()
   if(imported.drive){
     const s=stops[i],n=s.left
     $('markStop').textContent=s.done?'Change answers':n<s.ids.length?'Finish · '+n+' left':'Mark answers'
-    $('nextStop').textContent=s.done&&stops.some(x=>!x.done)?'Next stop ›':'›';$('nextStop').classList.toggle('ready',s.done&&stops.some(x=>!x.done))
+    const more=stops.some(x=>!x.done),k=s.done&&!more?nextPart(imported.part):-1
+    $('nextStop').textContent=s.done&&more?'Next stop ›':k>=0?'Next: '+imported.drive.parts[k].name.toLowerCase()+' ›':'›';$('nextStop').classList.toggle('ready',s.done&&more||k>=0)
   }
+  $('parts').hidden=!imported.drive?.parts
+  if(imported.drive?.parts)$('parts').replaceChildren(...imported.drive.parts.map((t,k)=>{
+    const b=document.createElement('button'),n=partLeft(t),c=document.createElement('small');b.textContent=t.name;c.textContent=n?n+' left':'Done ✓';b.append(c)
+    b.setAttribute('aria-current',k===imported.part);b.onclick=()=>{if(!guide&&k!==imported.part)openDrive(imported.drive,k)};return b}))
   $('driveRow').hidden=!imported.drive;$('near').classList.toggle('drive',!!imported.drive)
   $('go').textContent=guide?'Stop':imported.drive?'Drive':imported.id?'Start':i===stops.length-1?'End':'Next'
   $('key').textContent=(imported.id?library[imported.id].miles+' mi · ':'')+(/^(Audit |Remaining |Segment |Main |Core |Previous R|Today )/.test(imported.id)?'Core targets':'Red core · Orange extra')
-  if(imported.drive)try{localStorage.setItem('sp_drive_stop_'+imported.drive.id,stops[i].key)}catch{}
+  if(imported.drive)try{localStorage.setItem(stopSlot(),stops[i].key)}catch{}
   if(imported.drive)$('key').textContent=imported.stops.filter(s=>!s.done).length+' left · '+imported.miles+' mi'
   if(imported.id)$('key').textContent=library[imported.id].miles+' mi'
   trackInfo()
@@ -1782,7 +1808,7 @@ function panel(){const t=ghTok(),ride=imported?.id&&library[imported.id],drive=i
   <button id="pX" class="dark">Close</button>`;$('pointsOn').onchange=async e=>{await setPoints(e.target.checked);if(!$('pointsKey'))return;$('pointsKey').hidden=$('openRow').hidden=!pointsOn;$('openRow').style.display=pointsOn?'':'none'}
   $('openOnly').onchange=e=>{openOnly=e.target.checked;try{localStorage.setItem('sp_open_only',openOnly?'1':'0')}catch{};drawPoints()}
   if($('skipPhotos'))$('skipPhotos').onchange=e=>{skipPhotos=e.target.checked;try{localStorage.setItem('sp_skip_photos',skipPhotos?'1':'0')}catch{};openDrive(drive)}
-  if(drive){$('answersPage').onclick=openAnswers;$('allStops').onclick=()=>{location.href='drive.html?list='+encodeURIComponent(drive.id)+'&stop='+encodeURIComponent(imported.stops[imported.i].key)}}
+  if(drive){$('answersPage').onclick=openAnswers;$('allStops').onclick=()=>{location.href='drive.html?list='+encodeURIComponent(imported.stops[imported.i].route)+'&stop='+encodeURIComponent(imported.stops[imported.i].key)}}
   $('pn').hidden=false;$('pn').scrollTop=0;trackTools();
   $('pX').onclick=()=>{$('pTk').value='';$('pn').hidden=true};
   $('pTr').onclick=()=>{showTr=!showTr;if(trLayer){map.removeLayer(trLayer);trLayer=null}if(showTr)trLayer=LL.polyline(myTracks(),{color:'#bf5af2',weight:3,opacity:.8,renderer:ren}).addTo(map);panel()};
@@ -1855,7 +1881,7 @@ let wid=null;function startGPS(){if(!navigator.geolocation){$('gps').textContent
 $('gps').onclick=startGPS;
 $('ctr').onclick=()=>{follow=true;$('ctr').classList.remove('on');if(me)map.setView(me,Math.max(map.getZoom(),17))};
 $('loop').onchange=e=>{stopGuide();const id=e.target.value
-  if(id.startsWith('drive:')){rememberDay(id);openDrive(drivePack.drives.find(d=>'drive:'+d.id===id));return}
+  if(id.startsWith('drive:')){rememberDay(id);openDrive(allDrives().find(d=>'drive:'+d.id===id));return}
   if(id==='hills9'){openHills();return}
   if(library?.[id]){rememberDay(id);openTrack(library[id].xml,id);showRec();return}
   if(id==='gpx'){e.target.value=menuValue();panel();return}

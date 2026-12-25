@@ -521,7 +521,7 @@ const toggle=(k,label,open)=>{const b=el('button',{textContent:open?'Hide':label
 function markAll(s,list){
  const given=list.filter(i=>val('a:'+i.id)).length,one=same(list)
  return el('div',{className:'card all'},el('p',{className:'problem',textContent:'Mark all '+list.length+' at once'}),
-  ...(given&&!one?[el('p',{},el('b',{textContent:'Replaces '+given+(given>1?' answers':' answer')+' already given.'}))]:[]),answers(el('div',{className:'ans'}),one,v=>setMarks(s,'a:',list,v)),el('p',{style:'margin-top:10px',textContent:list.map(i=>i.item).join(', ')}))
+  ...(given&&!one?[el('p',{},el('b',{textContent:'Replaces '+given+(given>1?' answers':' answer')+' already given.'}))]:[]),answers(el('div',{className:'ans'}),one,v=>{if(v)shown.add('c'+list[0].id);else shown.delete('c'+list[0].id);setMarks(s,'a:',list,v)}),el('p',{style:'margin-top:10px',textContent:list.map(i=>i.item).join(', ')}))
 }
 function finding(s,k,i,checked){
  const more=shown.has('m'+i.id),ask=wants(i),f=el('div',{className:'card find'},el('p',{className:'item',textContent:i.item+(/^\d+$/.test(i.id)?' · #'+i.id:'')}),el('p',{className:'problem',textContent:i.found}))
@@ -552,7 +552,7 @@ function sheet(s){
  $('stopName').textContent=s.name;$('stopWhat').textContent=n?n+' of '+items(s).length+' left to check':'All answered ✓'
  $('chips2').hidden=list.length<2||area==null
  $('chips2').replaceChildren(...list.map((x,i)=>{const b=el('button',{className:stateOf(x.items),textContent:i+1,onclick:()=>goArea(i)});b.setAttribute('aria-label',names[i].name+', '+tally(x.items));b.setAttribute('aria-current',i===area);return b}))
- const box=$('more'),id=s.key+'/'+area,top=box.dataset.key===id?box.scrollTop:0
+ const box=$('more'),id=s.key+'/'+area,fresh=box.dataset.key!==id,top=fresh?0:box.scrollTop
  box.hidden=false;box.dataset.key=id;box.replaceChildren()
  if(area==null){
   box.append(el('h3',{className:'sect',textContent:list.length+' areas at this stop'}))
@@ -568,7 +568,10 @@ function sheet(s){
    const head=el('div',{className:'head'},el('h3',{className:'sect',textContent:title}));if(title)box.append(head)
    if(shared){const b=toggle(k,'How to check',shown.has(k));b.className='link';head.append(b);if(shown.has(k))box.append(el('p',{className:'tip',style:'margin-top:0',textContent:how.join(' ')}))}
    if(a.length>1)box.append(markAll(s,a))
-   for(const i of a)box.append(finding(s,area,i,shared||pics(i)))
+   // Once a whole group has one answer, its findings fold away so the next thing to check is close.
+   const c='c'+a[0].id;if(fresh&&a.length>1&&same(a))shown.add(c)
+   if(a.length>1&&same(a)&&shown.has(c))box.append(el('button',{className:'link',textContent:'Change one of these '+a.length,onclick:()=>{shown.delete(c);draw()}}))
+   else for(const i of a)box.append(finding(s,area,i,shared||pics(i)))
   }
   const pic=x.items.filter(pics)
   if(pic.length){
@@ -581,10 +584,11 @@ function sheet(s){
  $('undo').lastChild.onclick=()=>{for(const [k,v] of undo.was)put(k,v);undo=null;keep();draw()}
  // The big button goes to the next area with something left, then back to the map.
  const from=area??-1,next=list.map((x,i)=>i).filter(i=>i!==area&&leftIn(list[i])).sort((a,b)=>(a<from)-(b<from)||a-b)[0]
+ const on=!extra&&asked?.key===s.key&&asked.more
  $('areasBtn').hidden=list.length<2||area==null;$('areasBtn').onclick=()=>goArea(null)
  $('one').hidden=true;$('do').hidden=false
- $('do').textContent=next!=null?(area==null?'Start with area ':'Next: area ')+(next+1):n?'Close · '+n+' left':'Done · back to map'
- $('do').onclick=()=>next!=null?goArea(next):parent.closeAnswers()
+ $('do').textContent=next!=null?(area==null?'Start with area ':'Next: area ')+(next+1):n?'Close · '+n+' left':on?on==='part'?'Done · start next part ›':'Done · next stop ›':'Done · back to map'
+ $('do').onclick=()=>next!=null?goArea(next):!n&&on?parent.nextFromAnswers():parent.closeAnswers()
 }
 
 // ---- Controls
