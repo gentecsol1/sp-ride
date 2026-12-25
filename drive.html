@@ -105,6 +105,7 @@ dialog h3{font-size:16px;margin:20px 0 8px}
 .embed #more{flex:1;min-height:0;margin:0 -20px;padding:4px 20px 20px;font-size:17px;color:#0b2428}.embed #sheetTop p{font-size:17px;font-weight:650;color:#0b2428}
 #chips2,#undo,#areasBtn{display:none}
 .embed #chips2:not([hidden]){display:flex;gap:5px;flex:none;margin:12px 0 8px}#chips2 button{flex:1;width:auto;margin:0;min-width:0;min-height:46px;padding:0;border-radius:12px;border:2px solid #9db5b2;background:#fff;color:#0b2428;font-size:18px;font-weight:800}#chips2 .fixed{background:#0b7a45;border-color:#0b7a45;color:#fff}#chips2 .not{background:#b3231a;border-color:#b3231a;color:#fff}#chips2 .unsure{background:#55606a;border-color:#55606a;color:#fff}#chips2 .photo{background:#5b3f8c;border-color:#5b3f8c;color:#fff}#chips2 [aria-current=true]{outline:4px solid #ffb000;outline-offset:1px}
+.only{display:flex;align-items:center;gap:8px;margin-top:10px;padding:4px 4px 4px 12px;border-radius:12px;background:#ffb000;font-weight:700}.only span{flex:1}.only button{min-height:46px;background:#0b2428;color:#fff;font-weight:750}
 .area{display:flex;gap:8px;margin-top:10px}.area .go{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:76px;padding:10px;text-align:left;background:#f0f6f4;border:0;border-radius:14px;color:#0b2428}.area .go b{display:block;font-size:18px;letter-spacing:-.2px;line-height:1.2}.area .go small{display:block;margin-top:3px;font-size:15px;font-weight:500;color:#33494e}.area .dot{width:34px;height:34px;font-size:17px}
 .map{flex:none;min-height:46px;padding:0 14px;background:#fff;border:2px solid #1769d2;color:#0f56b3;border-radius:12px;font-size:16px;font-weight:750}.area .map{width:54px;padding:0}
 .here{display:flex;align-items:flex-start;gap:10px;margin-top:10px}.here>div{flex:1;min-width:0}.embed #more .here h3{margin:0;font-size:24px;line-height:1.15}.here p{margin:4px 0 0;font-size:16px;color:#33494e}
@@ -206,8 +207,11 @@ const what=s=>{const a=items(s),n=needs(s),p=poles(s);if(p)return 'Test '+p+' si
 
 // A place opened from "Show all points" on the ride map. It isn't part of a drive.
 let extra=null
-const here=s=>{if(s!==extra)cur[job]=s.key}
+// With an issue type chosen on the ride map, the sheet shows only those findings of a stop, until "Show all" is tapped.
+let part=null
+const here=s=>{if(!extra)cur[job]=s.key}
 function current(){
+ if(part&&part.stop.key===(extra?extra.key:cur[job]))return part.stop
  if(extra)return extra
  const all=jobStops(job)
  return all.find(s=>s.key===cur[job])||all.find(s=>state(s)==='todo')||all[0]
@@ -641,6 +645,10 @@ function sheet(s){
  $('chips2').replaceChildren(...list.map((x,i)=>{const b=el('button',{className:stateOf(x.items),textContent:i+1,onclick:()=>goArea(i)});b.setAttribute('aria-label',names[i].name+', '+tally(x.items));b.setAttribute('aria-current',i===area);return b}))
  const box=$('more'),id=s.key+'/'+area,fresh=box.dataset.key!==id,top=fresh?0:box.scrollTop
  box.hidden=false;box.dataset.key=id;box.replaceChildren()
+ if(part){
+  const whole=extra||D.stops.find(x=>x.key===s.key),rest=items(whole).length-items(s).length
+  if(rest)box.append(el('div',{className:'only'},el('span',{textContent:'Only '+part.type.toLowerCase()+'. '+rest+' other finding'+(rest>1?'s':'')+' here.'}),el('button',{textContent:'Show all',onclick:()=>{part=null;area=null;draw()}})))
+ }
  if(area==null){
   box.append(el('h3',{className:'sect',textContent:list.length+' areas at this stop'}))
   list.forEach((x,i)=>{const map=el('button',{className:'map',textContent:'Map',onclick:()=>onMap(s,i)});map.setAttribute('aria-label','Show '+names[i].name+' on the map')
@@ -815,17 +823,18 @@ load().then(()=>{
  if(embed){
   window.showStop=(route,key)=>{
    const s=D.stops.find(s=>s.key===key);if(!s)return false
-   const again=!extra&&$('more').dataset.key.startsWith(key+'/')
+   const view=parent.issueFilter?.(s)||null,again=!extra&&$('more').dataset.key.startsWith(key+'/')&&part?.type===view?.type
    reread();document.activeElement?.blur();point=null;extra=null;undo=null;job=route;cur[job]=key
    // The same stop opens where it was left.
    if(!again){shown.clear();area=null;$('more').dataset.key=''}
+   part=view
    place();draw();return true
   }
   // Findings that are also on a drive keep that drive's instructions.
   window.showPlace=s=>{
    const known=new Map(D.stops.flatMap(items).map(i=>[i.id,i]))
    for(const x of s.spots)x.items=x.items.map(i=>known.has(i.id)?{...known.get(i.id),call:i.call,early:i.early}:i)
-   reread();document.activeElement?.blur();shown.clear();point=null;extra=s;area=undo=null;$('more').dataset.key='';draw();return true
+   reread();document.activeElement?.blur();shown.clear();point=null;extra=s;area=undo=null;part=parent.issueFilter?.(s)||null;$('more').dataset.key='';draw();return true
   }
   window.goArea=goArea
   window.sendAnswers=()=>syncSoon(300)
