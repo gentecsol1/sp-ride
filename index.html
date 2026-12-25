@@ -1416,12 +1416,12 @@ function fieldMenu(){
     if(name!=='Previous R'||group.children.length)menus.append(group)
   }
   if(!archiveMode){
-    const groups=[['','Field checks by car'],['photo','Optional · photo stops, best first'],['other','Optional · overhead and side objects']].map(([kind,label])=>{
+    const groups=[['','Field checks by car'],['cross','Optional · crossings'],['photo','Optional · photo stops, best first'],['other','Optional · overhead and side objects']].map(([kind,label])=>{
       const g=document.createElement('optgroup');g.label=label
       for(const d of allDrives())if((d.optional||'')===kind)g.append(new Option(d.name,'drive:'+d.id))
       return g
     }).filter(g=>g.children.length)
-    ;(groups[2]||groups[0]||menus).append(new Option('Hills (car, optional)','hills9'))
+    ;(groups[groups.length-1]||menus).append(new Option('Hills (car, optional)','hills9'))
     menus.prepend(...groups)
   }else menus.add(new Option('Hills (car, optional)','hills9'))
   menus.add(new Option('Open GPX…','gpx'))
