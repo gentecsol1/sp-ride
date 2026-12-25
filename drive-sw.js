@@ -1,5 +1,5 @@
 // For drive.html only. Uses the network first; after four seconds, or with no signal, it uses the copy saved on the phone.
-const CACHE='drive-v1',FILES=['drive.html','drive-stops.enc','streets.json','https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js','https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'].map(f=>new URL(f,self.registration.scope).href)
+const CACHE='drive-v1',FILES=['drive.html','drive-stops.enc','drive-stops.gz.enc','streets.json','https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js','https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'].map(f=>new URL(f,self.registration.scope).href)
 const plain=u=>u.split(/[?#]/)[0]
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>Promise.all(FILES.map(f=>c.add(new Request(f,{cache:'no-cache'}))))))})
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
