@@ -278,7 +278,9 @@ function cover(q,acc){if(imported||!recOn||acc>25)return;let ch=false;
 let recOn=true;try{recOn=localStorage.getItem('sp_rec')!=='0'}catch(e){}
 $('rec').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('rec').click()}};
 let SID=new Date().toISOString().replace(/[:.]/g,'-'),buf=[],chunk=0,nPts=0,lastQ=null,lastRec=0;var syncMsg='';
-function showRec(){$('rec').hidden=false;if($('hillPlan').open||$('signalCar').open||imported?.drive){$('rec').textContent='Drive · tracking paused';return}if(guide?.preview){$('rec').textContent='Preview · not recording';return}$('rec').textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');$('rec').classList.toggle('paused',!recOn)}
+let photosLeft=0
+window.photosWaiting=n=>{photosLeft=n;showRec()}
+function showRec(){$('rec').hidden=false;if($('hillPlan').open||$('signalCar').open||imported?.drive){$('rec').textContent=photosLeft?photosLeft+(photosLeft>1?' photos':' photo')+' waiting to upload':'Drive · tracking paused';return}if(guide?.preview){$('rec').textContent='Preview · not recording';return}$('rec').textContent=(recOn?`● REC ${nPts}`:'❚❚ Paused')+(syncMsg?' '+syncMsg:'');$('rec').classList.toggle('paused',!recOn)}
 $('rec').onclick=()=>{if(guide?.preview)return;if(imported?.coverage)imported.coverage.previous=null;recOn=!recOn;try{localStorage.setItem('sp_rec',recOn?'1':'0')}catch(e){};flush(true);showRec()};
 function flush(force){if(!buf.length||(!force&&buf.length<60))return;const pts=buf.slice();
   try{localStorage.setItem('sp_track_'+SID+'_'+chunk,JSON.stringify({rideSchema:3,loop:imported?(imported.id||'GPX'):cur>=0?D.loops[cur].id:'all',pts}));buf.splice(0,pts.length);chunk++}catch(e){syncMsg='Storage full';showRec()}}
@@ -1812,7 +1814,7 @@ function panel(){const t=ghTok(),ride=imported?.id&&library[imported.id],drive=i
   $('pn').hidden=false;$('pn').scrollTop=0;trackTools();
   $('pX').onclick=()=>{$('pTk').value='';$('pn').hidden=true};
   $('pTr').onclick=()=>{showTr=!showTr;if(trLayer){map.removeLayer(trLayer);trLayer=null}if(showTr)trLayer=LL.polyline(myTracks(),{color:'#bf5af2',weight:3,opacity:.8,renderer:ren}).addTo(map);panel()};
-  $('pSy').onclick=()=>{flush(true);syncNow()};
+  $('pSy').onclick=()=>{flush(true);syncNow();try{ansFrame?.contentWindow.sendAnswers?.();ansFrame?.contentWindow.sendPhotos?.()}catch{}};
   $('pSv').onclick=()=>{const v=$('pTk').value.trim();if(v)try{localStorage.setItem('sp_gh',v)}catch(e){};$('pTk').value='';$('pTk').blur();syncNow();panel()};
   if($('pOff'))$('pOff').onclick=()=>{try{localStorage.removeItem('sp_gh')}catch(e){};syncMsg='';showRec();panel()}}
 $('menu').onclick=panel;
