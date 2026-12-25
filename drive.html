@@ -621,6 +621,7 @@ function finding(s,k,i,checked){
  const facts=[!/^not found$/i.test(i.seen||'')&&i.seen&&'Recorded: '+i.seen,i.want&&!/^see rec/i.test(i.want)&&'Limit: '+i.want].filter(Boolean)
  for(const t of facts)f.append(el('p',{className:'fact',textContent:t}))
  if(i.call)f.append(el('p',{className:'call'},el('b',{textContent:i.plain?'':i.early?'Earlier footage review: ':'Footage review: '}),i.call))
+ if(i.maybe)f.append(el('p',{className:'call'},el('b',{textContent:'A photo may not settle this. '}),'Take one if it is gone, fixed or clearly in the way. If it looks close, a tape reading is surer.'))
  if(i.better)f.append(el('p',{className:'call'},el('b',{textContent:'Better photo wanted. '}),'The footage call stays as it is unless you answer.'))
  if(result(i)==='skip')f.append(el('p',{className:'call'},el('b',{textContent:'Not measured, item already non-compliant. '}),'You can skip this one, or still answer it.'))
  if(i.footage)f.append(el('p',{className:'call'},el('b',{textContent:'Footage: '+i.footage+'. '}),'You can skip this one, or answer to change it.'))
