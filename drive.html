@@ -182,7 +182,7 @@ function put(k,v){marks[k]=[v,Math.max(Date.now(),(marks[k]?.[1]||0)+1)]}
 const ANSWERS={fixed:'Fixed',not:'Not fixed',unsure:'Can’t tell'}
 // Photos still have to be reviewed, so "photo taken" is not a decision. An answer given on the spot is.
 // Once one finding at an item is not fixed, the others at that item need no check. Taking the answer back brings them back.
-const itemBad=i=>i.g!=null&&!!D.groups?.[i.g]?.some(k=>k!==i.id&&val('a:'+k)==='not')
+const itemBad=i=>!i.better&&i.g!=null&&!!D.groups?.[i.g]?.some(k=>k!==i.id&&val('a:'+k)==='not')
 const result=i=>val('a:'+i.id)||(val('p:'+i.id)&&'photo')||(i.footage?'foot':itemBad(i)?'skip':'')
 const answerOf=i=>({...ANSWERS,photo:'Photo taken',foot:'Settled by footage',skip:'Not measured, item already non-compliant'})[result(i)]||''
 const pics=i=>i.need==='photo'
@@ -621,6 +621,7 @@ function finding(s,k,i,checked){
  const facts=[!/^not found$/i.test(i.seen||'')&&i.seen&&'Recorded: '+i.seen,i.want&&!/^see rec/i.test(i.want)&&'Limit: '+i.want].filter(Boolean)
  for(const t of facts)f.append(el('p',{className:'fact',textContent:t}))
  if(i.call)f.append(el('p',{className:'call'},el('b',{textContent:i.plain?'':i.early?'Earlier footage review: ':'Footage review: '}),i.call))
+ if(i.better)f.append(el('p',{className:'call'},el('b',{textContent:'Better photo wanted. '}),'The footage call stays as it is unless you answer.'))
  if(result(i)==='skip')f.append(el('p',{className:'call'},el('b',{textContent:'Not measured, item already non-compliant. '}),'You can skip this one, or still answer it.'))
  if(i.footage)f.append(el('p',{className:'call'},el('b',{textContent:'Footage: '+i.footage+'. '}),'You can skip this one, or answer to change it.'))
  if(ask)f.append(measureBox(i))
@@ -653,6 +654,7 @@ function sheet(s){
   const whole=extra||D.stops.find(x=>x.key===s.key),rest=items(whole).length-items(s).length
   if(rest)box.append(el('div',{className:'only'},el('span',{textContent:'Only '+part.type.toLowerCase()+'. '+rest+' other finding'+(rest>1?'s':'')+' here.'}),el('button',{textContent:'Show all',onclick:()=>{part=null;area=null;draw()}})))
  }
+ if(s.walk&&!part&&(area==null||list.length===1&&s.walk>99))box.append(el('p',{className:'tip'},el('b',{textContent:s.scoot?'Good place for the scooter. ':'Park here and walk. '}),'About '+far(s.walk)+' around all '+list.length+' spots.'))
  if(area==null){
   box.append(el('h3',{className:'sect',textContent:list.length+' areas at this stop'}))
   list.forEach((x,i)=>{const map=el('button',{className:'map',textContent:'Map',onclick:()=>onMap(s,i)});map.setAttribute('aria-label','Show '+names[i].name+' on the map')
@@ -661,6 +663,14 @@ function sheet(s){
   const x=list[area]
   box.append(el('div',{className:'here'},el('div',{},el('h3',{textContent:(list.length>1?area+1+' · ':'')+names[area].name}),el('p',{textContent:x.pole?names[area].sub+' · '+tally(x.items):tally(x.items)})),el('button',{className:'map',textContent:'Show on map',onclick:()=>onMap(s,area)})))
   if(x.note)box.append(el('p',{className:'tip',textContent:x.note}))
+  const pic=x.items.filter(pics)
+  // Where every finding needs a photo, the photos come first and the answers are optional.
+  const only1=pic.length===x.items.length
+  const photoCard=()=>{
+   const taken=pic.every(i=>val('p:'+i.id)),mine=pic.some(i=>photosOf(i.id).length),b=el('button',{className:'link',textContent:taken?'Photo noted ✓ (tap to undo)':'I used the Camera app instead',onclick:()=>setMarks(s,'p:',pic,taken?'':'1')})
+   box.append(el('div',{className:'card'},el('p',{className:'problem',textContent:only1?'Photos to take'+(x.side?', from the '+x.side+' side':''):'Can’t tell? Take a photo'}),...[...new Set(pic.map(i=>i.check).filter(Boolean))].map(t=>el('p',{textContent:t[0].toUpperCase()+t.slice(1)+'.'})),...photoStrip(s,pic),photoButton(s,pic,'snap',mine?'Add another photo':'Add photo'),...(mine?[]:[b])))
+  }
+  if(only1){photoCard();box.append(el('h3',{className:'sect',textContent:'Or answer now, if you can tell'}))}
   const groups=x.pole?[['Button, sound and signs',x.items.filter(i=>!i.ground)],['Ground space and button position',x.items.filter(i=>i.ground)]].filter(g=>g[1].length):[['',x.items]]
   for(const [title,a] of groups){
    const how=[...new Set(a.map(i=>i.check).filter(Boolean))],k='h'+a[0].id,shared=x.pole&&a.length>1&&how.length>0
@@ -672,11 +682,7 @@ function sheet(s){
    if(a.length>1&&same(a)&&shown.has(c))box.append(el('button',{className:'link',textContent:'Change one of these '+a.length,onclick:()=>{shown.delete(c);draw()}}))
    else for(const i of a)box.append(finding(s,area,i,shared||pics(i)))
   }
-  const pic=x.items.filter(pics)
-  if(pic.length){
-   const taken=pic.every(i=>val('p:'+i.id)),mine=pic.some(i=>photosOf(i.id).length),b=el('button',{className:'link',textContent:taken?'Photo noted ✓ (tap to undo)':'I used the Camera app instead',onclick:()=>setMarks(s,'p:',pic,taken?'':'1')})
-   box.append(el('div',{className:'card'},el('p',{className:'problem',textContent:'Can’t tell? Take a photo'}),...[...new Set(pic.map(i=>i.check).filter(Boolean))].map(t=>el('p',{textContent:t[0].toUpperCase()+t.slice(1)+'.'})),...photoStrip(s,pic),photoButton(s,pic,'snap',mine?'Add another photo':'Add photo'),...(mine?[]:[b])))
-  }
+  if(pic.length&&!only1)photoCard()
  }
  if(photoSay)box.append(el('p',{className:'photoSay',role:'status',textContent:photoSay}))
  box.append(noteBox(s));box.scrollTop=top
